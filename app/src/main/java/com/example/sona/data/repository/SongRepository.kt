@@ -24,7 +24,22 @@ class SongRepository(
         return ids.mapNotNull(songsById::get).map { it.toSong() }
     }
 
-    suspend fun addSong(song: Song): Long = songDao.insertSong(song.toEntity())
+    suspend fun addSong(song: Song): Long {
+        val insertedId = songDao.insertSong(song.toEntity())
+        if (insertedId != -1L) return insertedId
+
+        val existing = songDao.getSongByUri(song.uri) ?: return -1L
+        val merged = existing.copy(
+            album = existing.album ?: song.album,
+            artworkUri = existing.artworkUri ?: song.artworkUri,
+            durationMs = existing.durationMs.takeIf { it > 0L } ?: song.durationMs,
+            sourceUrl = existing.sourceUrl ?: song.sourceUrl,
+        )
+        if (merged != existing) {
+            songDao.updateSong(merged)
+        }
+        return existing.id
+    }
 
     suspend fun updateSong(song: Song) {
         songDao.updateSong(song.toEntity())
