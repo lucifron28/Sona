@@ -230,6 +230,52 @@ class PlayerController(context: Context) {
         }
     }
 
+    fun playNext(song: Song) {
+        enqueueWithPlan(song) { currentIndex ->
+            queue.planPlayNext(song, currentIndex) { a, b -> a.id == b.id }
+        }
+    }
+
+    fun addToQueue(song: Song) {
+        enqueueWithPlan(song) { currentIndex ->
+            queue.planAddToQueue(song, currentIndex) { a, b -> a.id == b.id }
+        }
+    }
+
+    private fun enqueueWithPlan(
+        song: Song,
+        buildPlan: (currentIndex: Int) -> QueueInsertionPlan,
+    ) {
+        if (queue.isEmpty()) {
+            play(song, listOf(song))
+            return
+        }
+
+        val currentIndex = mediaController?.currentMediaItemIndex
+            ?.takeIf { it in queue.indices }
+            ?: _playbackState.value.queueIndex.takeIf { it in queue.indices }
+            ?: 0
+
+        when (val plan = buildPlan(currentIndex)) {
+            is QueueInsertionPlan.Insert -> {
+                val insertionIndex = plan.index.coerceIn(0, queue.size)
+                queue = queue.insertItem(insertionIndex, song)
+                withController { controller ->
+                    controller.addMediaItem(
+                        insertionIndex.coerceIn(0, controller.mediaItemCount),
+                        song.toMediaItem(),
+                    )
+                    if (controller.playbackState == Player.STATE_IDLE) {
+                        controller.prepare()
+                    }
+                    syncState()
+                }
+            }
+            is QueueInsertionPlan.Move -> moveQueueItem(plan.fromIndex, plan.toIndex)
+            QueueInsertionPlan.NoOp -> Unit
+        }
+    }
+
     fun stop() {
         withController { controller ->
             controller.stop()

@@ -176,6 +176,8 @@ fun SonaApp(
                     onBackFromGroup = libraryViewModel::clearSelectedGroup,
                     onFavoriteClick = libraryViewModel::toggleFavorite,
                     onSongLongClick = libraryViewModel::showTrackActions,
+                    onPlayNext = appContainer.playerController::playNext,
+                    onAddToQueue = appContainer.playerController::addToQueue,
                     onRenameFromActions = libraryViewModel::renameFromTrackActions,
                     onDeleteFromActions = libraryViewModel::requestDeleteFromTrackActions,
                     onAddToPlaylist = libraryViewModel::addTrackActionSongToPlaylist,

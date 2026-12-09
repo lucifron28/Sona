@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -69,6 +71,8 @@ fun LibraryScreen(
     onBackFromGroup: () -> Unit,
     onFavoriteClick: (Song) -> Unit,
     onSongLongClick: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
     onRenameFromActions: (Song) -> Unit,
     onDeleteFromActions: (Song) -> Unit,
     onAddToPlaylist: (Playlist) -> Unit,
@@ -171,6 +175,14 @@ fun LibraryScreen(
     uiState.trackActionsState?.let { actionsState ->
         TrackActionsSheet(
             actionsState = actionsState,
+            onPlayNext = { song ->
+                onPlayNext(song)
+                onDismissTrackActions()
+            },
+            onAddToQueue = { song ->
+                onAddToQueue(song)
+                onDismissTrackActions()
+            },
             onRename = onRenameFromActions,
             onDelete = onDeleteFromActions,
             onAddToPlaylist = onAddToPlaylist,
@@ -612,6 +624,8 @@ private val LibraryUiState.isSelectedViewEmpty: Boolean
 @OptIn(ExperimentalMaterial3Api::class)
 private fun TrackActionsSheet(
     actionsState: TrackActionsState,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
     onRename: (Song) -> Unit,
     onDelete: (Song) -> Unit,
     onAddToPlaylist: (Playlist) -> Unit,
@@ -640,6 +654,26 @@ private fun TrackActionsSheet(
                 overflow = TextOverflow.Ellipsis,
             )
 
+            ActionSheetRow(
+                icon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                        contentDescription = null,
+                    )
+                },
+                label = "Play next",
+                onClick = { onPlayNext(actionsState.song) },
+            )
+            ActionSheetRow(
+                icon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                        contentDescription = null,
+                    )
+                },
+                label = "Add to queue",
+                onClick = { onAddToQueue(actionsState.song) },
+            )
             ActionSheetRow(
                 icon = {
                     Icon(
