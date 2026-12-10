@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,6 +57,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,6 +80,9 @@ import com.example.sona.core.utils.formatDuration
 import com.example.sona.domain.model.Song
 import com.example.sona.playback.PlaybackRepeatMode
 import com.example.sona.playback.PlaybackState
+import com.example.sona.playback.SLEEP_TIMER_PRESET_MINUTES
+import com.example.sona.playback.SUPPORTED_PLAYBACK_SPEEDS
+import com.example.sona.playback.formatPlaybackSpeed
 import com.example.sona.ui.components.SongArtwork
 import kotlin.math.roundToInt
 
@@ -90,6 +96,10 @@ fun NowPlayingScreen(
     onSkipPrevious: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeatMode: () -> Unit,
+    onSetPlaybackSpeed: (Float) -> Unit,
+    onSetSleepTimerMinutes: (Int) -> Unit,
+    onSetSleepAfterCurrentTrack: () -> Unit,
+    onCancelSleepTimer: () -> Unit,
     onQueueSongClick: (Song) -> Unit,
     onMoveQueueItem: (Int, Int) -> Unit,
     onRemoveQueueSong: (Song) -> Unit,
@@ -202,8 +212,15 @@ fun NowPlayingScreen(
             PlaybackModeControls(
                 isShuffleEnabled = playbackState.isShuffleEnabled,
                 repeatMode = playbackState.repeatMode,
+                playbackSpeed = playbackState.playbackSpeed,
+                sleepTimerRemainingMs = playbackState.sleepTimerRemainingMs,
+                sleepAfterCurrentTrack = playbackState.sleepAfterCurrentTrack,
                 onToggleShuffle = onToggleShuffle,
                 onCycleRepeatMode = onCycleRepeatMode,
+                onSetPlaybackSpeed = onSetPlaybackSpeed,
+                onSetSleepTimerMinutes = onSetSleepTimerMinutes,
+                onSetSleepAfterCurrentTrack = onSetSleepAfterCurrentTrack,
+                onCancelSleepTimer = onCancelSleepTimer,
             )
 
             PlaybackControls(
@@ -328,51 +345,188 @@ private fun PlaybackProgress(
 private fun PlaybackModeControls(
     isShuffleEnabled: Boolean,
     repeatMode: PlaybackRepeatMode,
+    playbackSpeed: Float,
+    sleepTimerRemainingMs: Long?,
+    sleepAfterCurrentTrack: Boolean,
     onToggleShuffle: () -> Unit,
     onCycleRepeatMode: () -> Unit,
+    onSetPlaybackSpeed: (Float) -> Unit,
+    onSetSleepTimerMinutes: (Int) -> Unit,
+    onSetSleepAfterCurrentTrack: () -> Unit,
+    onCancelSleepTimer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    var speedMenuExpanded by remember { mutableStateOf(false) }
+    var showSleepTimerDialog by remember { mutableStateOf(false) }
+    val sleepTimerActive = sleepTimerRemainingMs != null || sleepAfterCurrentTrack
+
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        IconButton(onClick = onToggleShuffle) {
-            Icon(
-                imageVector = Icons.Filled.Shuffle,
-                contentDescription = if (isShuffleEnabled) {
-                    "Disable shuffle"
-                } else {
-                    "Enable shuffle"
-                },
-                tint = if (isShuffleEnabled) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onToggleShuffle) {
+                Icon(
+                    imageVector = Icons.Filled.Shuffle,
+                    contentDescription = if (isShuffleEnabled) {
+                        "Disable shuffle"
+                    } else {
+                        "Enable shuffle"
+                    },
+                    tint = if (isShuffleEnabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            IconButton(onClick = onCycleRepeatMode) {
+                Icon(
+                    imageVector = when (repeatMode) {
+                        PlaybackRepeatMode.ONE -> Icons.Filled.RepeatOne
+                        PlaybackRepeatMode.OFF,
+                        PlaybackRepeatMode.ALL,
+                        -> Icons.Filled.Repeat
+                    },
+                    contentDescription = when (repeatMode) {
+                        PlaybackRepeatMode.OFF -> "Repeat off"
+                        PlaybackRepeatMode.ALL -> "Repeat all"
+                        PlaybackRepeatMode.ONE -> "Repeat one"
+                    },
+                    tint = if (repeatMode == PlaybackRepeatMode.OFF) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            }
+            Box {
+                TextButton(onClick = { speedMenuExpanded = true }) {
+                    Text(
+                        text = formatPlaybackSpeed(playbackSpeed),
+                        color = if (playbackSpeed == 1.0f) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    )
+                }
+                DropdownMenu(
+                    expanded = speedMenuExpanded,
+                    onDismissRequest = { speedMenuExpanded = false },
+                ) {
+                    SUPPORTED_PLAYBACK_SPEEDS.forEach { speed ->
+                        DropdownMenuItem(
+                            text = { Text(formatPlaybackSpeed(speed)) },
+                            onClick = {
+                                speedMenuExpanded = false
+                                onSetPlaybackSpeed(speed)
+                            },
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = { showSleepTimerDialog = true }) {
+                Icon(
+                    imageVector = Icons.Filled.Bedtime,
+                    contentDescription = "Sleep timer",
+                    tint = if (sleepTimerActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
         }
-        IconButton(onClick = onCycleRepeatMode) {
-            Icon(
-                imageVector = when (repeatMode) {
-                    PlaybackRepeatMode.ONE -> Icons.Filled.RepeatOne
-                    PlaybackRepeatMode.OFF,
-                    PlaybackRepeatMode.ALL,
-                    -> Icons.Filled.Repeat
-                },
-                contentDescription = when (repeatMode) {
-                    PlaybackRepeatMode.OFF -> "Repeat off"
-                    PlaybackRepeatMode.ALL -> "Repeat all"
-                    PlaybackRepeatMode.ONE -> "Repeat one"
-                },
-                tint = if (repeatMode == PlaybackRepeatMode.OFF) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
+
+        if (sleepTimerActive) {
+            val statusText = when {
+                sleepAfterCurrentTrack -> "Sleep timer: end of track"
+                sleepTimerRemainingMs != null -> "Sleep timer: ${formatDuration(sleepTimerRemainingMs)}"
+                else -> ""
+            }
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable { showSleepTimerDialog = true },
             )
         }
     }
+
+    if (showSleepTimerDialog) {
+        SleepTimerDialog(
+            sleepTimerActive = sleepTimerActive,
+            onSelectMinutes = { minutes ->
+                showSleepTimerDialog = false
+                onSetSleepTimerMinutes(minutes)
+            },
+            onSelectEndOfTrack = {
+                showSleepTimerDialog = false
+                onSetSleepAfterCurrentTrack()
+            },
+            onTurnOff = {
+                showSleepTimerDialog = false
+                onCancelSleepTimer()
+            },
+            onDismiss = { showSleepTimerDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun SleepTimerDialog(
+    sleepTimerActive: Boolean,
+    onSelectMinutes: (Int) -> Unit,
+    onSelectEndOfTrack: () -> Unit,
+    onTurnOff: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Sleep timer") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SLEEP_TIMER_PRESET_MINUTES.forEach { minutes ->
+                    ListItem(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectMinutes(minutes) },
+                        headlineContent = { Text(text = "$minutes minutes") },
+                    )
+                }
+                ListItem(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onSelectEndOfTrack),
+                    headlineContent = { Text(text = "End of current track") },
+                )
+                if (sleepTimerActive) {
+                    ListItem(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onTurnOff),
+                        headlineContent = {
+                            Text(
+                                text = "Turn off timer",
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Close")
+            }
+        },
+    )
 }
 
 @Composable

@@ -3,6 +3,7 @@ package com.example.sona.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -38,11 +39,26 @@ class PlayerController(context: Context) {
     }
     private var queueLoadRequest = 0
     private var queue: List<Song> = emptyList()
+    private val sleepTimerTracker = SleepTimerTracker(SystemClock::elapsedRealtime)
 
     private val _playbackState = MutableStateFlow(PlaybackState())
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
     private val playerListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (sleepTimerTracker.shouldPauseOnTransition(reason)) {
+                mediaController?.pause()
+                syncState()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (sleepTimerTracker.shouldPauseOnEndedState(playbackState)) {
+                mediaController?.pause()
+                syncState()
+            }
+        }
+
         override fun onEvents(player: Player, events: Player.Events) {
             syncState()
             if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
@@ -82,6 +98,9 @@ class PlayerController(context: Context) {
 
         scope.launch {
             while (isActive) {
+                if (sleepTimerTracker.consumeExpiredCountdown()) {
+                    mediaController?.pause()
+                }
                 syncState()
                 delay(500L)
             }
@@ -168,6 +187,34 @@ class PlayerController(context: Context) {
                 .toPlayerRepeatMode()
             syncState()
         }
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val normalized = normalizePlaybackSpeed(speed)
+        withController { controller ->
+            controller.setPlaybackSpeed(normalized)
+            syncState()
+        }
+    }
+
+    fun setSleepTimerMinutes(minutes: Int) {
+        if (minutes <= 0) {
+            cancelSleepTimer()
+            return
+        }
+        sleepTimerTracker.startCountdown(minutes * 60_000L)
+        syncState()
+    }
+
+    fun setSleepAfterCurrentTrack() {
+        if (queue.isEmpty()) return
+        sleepTimerTracker.startEndOfTrack()
+        syncState()
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerTracker.cancel()
+        syncState()
     }
 
     fun playQueueSong(song: Song) {
@@ -385,6 +432,9 @@ class PlayerController(context: Context) {
                 isPlaying = controller.isPlaying,
                 isShuffleEnabled = controller.shuffleModeEnabled,
                 repeatMode = controller.repeatMode.toPlaybackRepeatMode(),
+                playbackSpeed = normalizePlaybackSpeed(controller.playbackParameters.speed),
+                sleepTimerRemainingMs = sleepTimerTracker.remainingMs(),
+                sleepAfterCurrentTrack = sleepTimerTracker.endOfTrackArmed,
                 positionMs = controller.currentPosition.coerceAtLeast(0L),
                 durationMs = durationMs,
                 queueIndex = currentIndex,

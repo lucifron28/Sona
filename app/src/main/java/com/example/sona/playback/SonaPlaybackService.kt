@@ -120,6 +120,7 @@ class SonaPlaybackService : MediaSessionService() {
                         it == Player.REPEAT_MODE_ALL ||
                         it == Player.REPEAT_MODE_OFF
                 } ?: Player.REPEAT_MODE_OFF
+            val savedSpeed = normalizePlaybackSpeed(preferences.getFloat(KEY_PLAYBACK_SPEED, 1.0f))
             val shouldResume = preferences.getBoolean(KEY_PLAY_WHEN_READY, false)
 
             val songs = try {
@@ -156,6 +157,7 @@ class SonaPlaybackService : MediaSessionService() {
 
                 player.shuffleModeEnabled = savedShuffle
                 player.repeatMode = savedRepeatMode
+                player.setPlaybackSpeed(savedSpeed)
                 restoringMediaId = restoredQueue[restoredIndex].id.toString()
                 restoreTimelineChangePending = true
                 player.setMediaItems(
@@ -199,6 +201,7 @@ class SonaPlaybackService : MediaSessionService() {
             .putLong(KEY_POSITION_MS, position)
             .putBoolean(KEY_SHUFFLE_ENABLED, player.shuffleModeEnabled)
             .putInt(KEY_REPEAT_MODE, player.repeatMode)
+            .putFloat(KEY_PLAYBACK_SPEED, normalizePlaybackSpeed(player.playbackParameters.speed))
             .putBoolean(KEY_PLAY_WHEN_READY, player.playWhenReady)
             .apply()
     }
@@ -210,6 +213,7 @@ class SonaPlaybackService : MediaSessionService() {
         const val KEY_POSITION_MS = "position_ms"
         const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
         const val KEY_REPEAT_MODE = "repeat_mode"
+        const val KEY_PLAYBACK_SPEED = "playback_speed"
         const val KEY_PLAY_WHEN_READY = "play_when_ready"
         const val POSITION_PERSISTENCE_INTERVAL_MS = 1_000L
     }
