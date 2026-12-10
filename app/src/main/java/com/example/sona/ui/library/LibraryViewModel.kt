@@ -8,6 +8,7 @@ import com.example.sona.data.repository.PlaylistRepository
 import com.example.sona.data.repository.SongRepository
 import com.example.sona.domain.model.Playlist
 import com.example.sona.domain.model.Song
+import com.example.sona.lyrics.LyricsRepository
 import com.example.sona.storage.AppMusicStorage
 import com.example.sona.storage.MediaStoreScanner
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ class LibraryViewModel(
     private val playlistRepository: PlaylistRepository,
     private val appMusicStorage: AppMusicStorage,
     private val mediaStoreScanner: MediaStoreScanner,
+    private val lyricsRepository: LyricsRepository? = null,
 ) : ViewModel() {
     private val importState = MutableStateFlow(ImportState())
     private val selectedFilter = MutableStateFlow(LibraryFilter.ALL)
@@ -299,6 +301,7 @@ class LibraryViewModel(
         viewModelScope.launch {
             songRepository.deleteSong(song)
             appMusicStorage.deleteStoredAudio(song)
+            lyricsRepository?.clearLyrics(song.id)
         }
     }
 
@@ -394,6 +397,7 @@ class LibraryViewModelFactory(
     private val playlistRepository: PlaylistRepository,
     private val appMusicStorage: AppMusicStorage,
     private val mediaStoreScanner: MediaStoreScanner,
+    private val lyricsRepository: LyricsRepository? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -403,6 +407,7 @@ class LibraryViewModelFactory(
                 playlistRepository,
                 appMusicStorage,
                 mediaStoreScanner,
+                lyricsRepository,
             ) as T
         }
         error("Unknown ViewModel class ${modelClass.name}")

@@ -1,12 +1,17 @@
 package com.example.sona.ui.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,9 +42,21 @@ fun SettingsScreen(
     onEqualizerBandChange: (Int, Int) -> Unit,
     onBassBoostChange: (Int) -> Unit,
     onUpdateDownloader: () -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onImportBackup: (Uri) -> Unit,
     onShowOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        uri?.let(onExportBackup)
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.let(onImportBackup)
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -103,6 +120,43 @@ fun SettingsScreen(
             )
         }
         uiState.downloaderMessage?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Text(
+            text = "Backup & restore",
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "Export or restore your library metadata and playlists as JSON.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = { exportBackupLauncher.launch("sona-backup.json") },
+                enabled = !uiState.isProcessingBackup,
+            ) {
+                Text(text = if (uiState.isProcessingBackup) "Working…" else "Export JSON")
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            OutlinedButton(
+                onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) },
+                enabled = !uiState.isProcessingBackup,
+            ) {
+                Text(text = "Restore JSON")
+            }
+        }
+        uiState.backupMessage?.let { message ->
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,

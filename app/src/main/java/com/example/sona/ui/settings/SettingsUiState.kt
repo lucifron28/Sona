@@ -11,4 +11,6 @@ data class SettingsUiState(
     val equalizerCapabilities: EqualizerCapabilities = EqualizerCapabilities(),
     val isUpdatingDownloader: Boolean = false,
     val downloaderMessage: String? = null,
+    val isProcessingBackup: Boolean = false,
+    val backupMessage: String? = null,
 )

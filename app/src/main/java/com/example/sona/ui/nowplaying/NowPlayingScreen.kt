@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.example.sona.core.utils.formatDuration
 import com.example.sona.domain.model.Song
+import com.example.sona.lyrics.LyricsRepository
 import com.example.sona.playback.PlaybackRepeatMode
 import com.example.sona.playback.PlaybackState
 import com.example.sona.playback.SLEEP_TIMER_PRESET_MINUTES
@@ -104,6 +105,7 @@ fun NowPlayingScreen(
     onMoveQueueItem: (Int, Int) -> Unit,
     onRemoveQueueSong: (Song) -> Unit,
     onUndoQueueRemoval: (Song, Int) -> Unit,
+    lyricsRepository: LyricsRepository? = null,
     modifier: Modifier = Modifier,
 ) {
     val queueSnackbarHostState = remember { SnackbarHostState() }
@@ -228,6 +230,14 @@ fun NowPlayingScreen(
                 onPlayPause = onPlayPause,
                 onSkipNext = onSkipNext,
                 onSkipPrevious = onSkipPrevious,
+            )
+
+            ExpandableLyricsPanel(
+                song = currentSong,
+                positionMs = positionMs,
+                lyricsRepository = lyricsRepository,
+                onSeek = onSeek,
+                modifier = Modifier.fillMaxWidth(),
             )
 
             ExpandableQueuePanel(

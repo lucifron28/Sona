@@ -1,38 +1,45 @@
 package com.example.sona.ui.settings
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.sona.data.backup.LibraryBackupManager
 import com.example.sona.data.settings.SettingsRepository
 import com.example.sona.data.settings.ThemePreference
 import com.example.sona.downloader.UrlImportManager
 import com.example.sona.playback.EqualizerCapabilityRegistry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val urlImportManager: UrlImportManager,
+    private val libraryBackupManager: LibraryBackupManager? = null,
 ) : ViewModel() {
-    private val downloaderUpdateState = MutableStateFlow(DownloaderUpdateState())
+    private val actionStatusState = MutableStateFlow(SettingsActionState())
 
     val uiState = combine(
         settingsRepository.themePreference,
         settingsRepository.crossfadeSeconds,
         settingsRepository.equalizerConfig,
         EqualizerCapabilityRegistry.capabilities,
-        downloaderUpdateState,
-    ) { themePreference, crossfadeSeconds, equalizerConfig, capabilities, updateState ->
+        actionStatusState,
+    ) { themePreference, crossfadeSeconds, equalizerConfig, capabilities, actionState ->
         SettingsUiState(
             selectedTheme = themePreference,
             crossfadeSeconds = crossfadeSeconds,
             equalizerConfig = equalizerConfig,
             equalizerCapabilities = capabilities,
-            isUpdatingDownloader = updateState.isUpdating,
-            downloaderMessage = updateState.message,
+            isUpdatingDownloader = actionState.isUpdatingDownloader,
+            downloaderMessage = actionState.downloaderMessage,
+            isProcessingBackup = actionState.isProcessingBackup,
+            backupMessage = actionState.backupMessage,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -93,36 +100,83 @@ class SettingsViewModel(
         }
     }
 
+    fun exportBackup(uri: Uri) {
+        val manager = libraryBackupManager ?: return
+        if (actionStatusState.value.isProcessingBackup) return
+        actionStatusState.update { it.copy(isProcessingBackup = true, backupMessage = null) }
+
+        viewModelScope.launch {
+            val message = try {
+                val summary = manager.exportToUri(uri)
+                "Exported ${summary.songCount} songs and ${summary.playlistCount} playlists."
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                error.message ?: "Backup export failed."
+            }
+            actionStatusState.update {
+                it.copy(isProcessingBackup = false, backupMessage = message)
+            }
+        }
+    }
+
+    fun importBackup(uri: Uri) {
+        val manager = libraryBackupManager ?: return
+        if (actionStatusState.value.isProcessingBackup) return
+        actionStatusState.update { it.copy(isProcessingBackup = true, backupMessage = null) }
+
+        viewModelScope.launch {
+            val message = try {
+                val summary = manager.importFromUri(uri)
+                "Restored ${summary.songCount} songs and ${summary.playlistCount} playlists."
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                error.message ?: "Backup restore failed."
+            }
+            actionStatusState.update {
+                it.copy(isProcessingBackup = false, backupMessage = message)
+            }
+        }
+    }
+
     fun updateDownloader() {
-        if (downloaderUpdateState.value.isUpdating) return
-        downloaderUpdateState.value = DownloaderUpdateState(isUpdating = true)
+        if (actionStatusState.value.isUpdatingDownloader) return
+        actionStatusState.update {
+            it.copy(isUpdatingDownloader = true, downloaderMessage = null)
+        }
 
         viewModelScope.launch {
             val message = try {
                 urlImportManager.updateDownloader()
-            } catch (error: kotlinx.coroutines.CancellationException) {
+            } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 error.message ?: "Downloader update failed."
             }
-            downloaderUpdateState.value = DownloaderUpdateState(message = message)
+            actionStatusState.update {
+                it.copy(isUpdatingDownloader = false, downloaderMessage = message)
+            }
         }
     }
 }
 
-private data class DownloaderUpdateState(
-    val isUpdating: Boolean = false,
-    val message: String? = null,
+private data class SettingsActionState(
+    val isUpdatingDownloader: Boolean = false,
+    val downloaderMessage: String? = null,
+    val isProcessingBackup: Boolean = false,
+    val backupMessage: String? = null,
 )
 
 class SettingsViewModelFactory(
     private val settingsRepository: SettingsRepository,
     private val urlImportManager: UrlImportManager,
+    private val libraryBackupManager: LibraryBackupManager? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
-            return SettingsViewModel(settingsRepository, urlImportManager) as T
+            return SettingsViewModel(settingsRepository, urlImportManager, libraryBackupManager) as T
         }
         error("Unknown ViewModel class ${modelClass.name}")
     }

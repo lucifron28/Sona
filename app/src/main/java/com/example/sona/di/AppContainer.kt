@@ -1,12 +1,14 @@
 package com.example.sona.di
 
 import android.content.Context
+import com.example.sona.data.backup.LibraryBackupManager
 import com.example.sona.data.database.SonaDatabase
 import com.example.sona.data.repository.DownloadRepository
 import com.example.sona.data.repository.PlaylistRepository
 import com.example.sona.data.repository.SongRepository
 import com.example.sona.data.settings.SettingsRepository
 import com.example.sona.downloader.UrlImportManager
+import com.example.sona.lyrics.LyricsRepository
 import com.example.sona.playback.PlayerController
 import com.example.sona.storage.AppMusicStorage
 import com.example.sona.storage.MediaStoreScanner
@@ -53,5 +55,17 @@ class AppContainer(context: Context) {
 
     val settingsRepository: SettingsRepository by lazy {
         SettingsRepository(applicationContext)
+    }
+
+    val lyricsRepository: LyricsRepository by lazy {
+        LyricsRepository(applicationContext)
+    }
+
+    val libraryBackupManager: LibraryBackupManager by lazy {
+        LibraryBackupManager(
+            context = applicationContext,
+            songRepository = songRepository,
+            playlistRepository = playlistRepository,
+        )
     }
 }

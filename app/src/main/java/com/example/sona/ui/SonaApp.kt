@@ -99,12 +99,14 @@ fun SonaApp(
             playlistRepository = appContainer.playlistRepository,
             appMusicStorage = appContainer.appMusicStorage,
             mediaStoreScanner = appContainer.mediaStoreScanner,
+            lyricsRepository = appContainer.lyricsRepository,
         )
     }
     val settingsViewModelFactory = remember(appContainer) {
         SettingsViewModelFactory(
             appContainer.settingsRepository,
             appContainer.urlImportManager,
+            appContainer.libraryBackupManager,
         )
     }
     val playlistsViewModelFactory = remember(appContainer) {
@@ -295,6 +297,8 @@ fun SonaApp(
                     onEqualizerBandChange = settingsViewModel::setEqualizerBandLevel,
                     onBassBoostChange = settingsViewModel::setBassBoostStrength,
                     onUpdateDownloader = settingsViewModel::updateDownloader,
+                    onExportBackup = settingsViewModel::exportBackup,
+                    onImportBackup = settingsViewModel::importBackup,
                     onShowOnboarding = settingsViewModel::showOnboarding,
                 )
             }
@@ -323,6 +327,7 @@ fun SonaApp(
                 onMoveQueueItem = appContainer.playerController::moveQueueItem,
                 onRemoveQueueSong = appContainer.playerController::removeQueueItem,
                 onUndoQueueRemoval = appContainer.playerController::restoreQueueItem,
+                lyricsRepository = appContainer.lyricsRepository,
             )
         }
     }
