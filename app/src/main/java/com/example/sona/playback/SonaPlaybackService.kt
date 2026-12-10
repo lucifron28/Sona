@@ -1,16 +1,27 @@
 package com.example.sona.playback
 
+import android.content.Intent
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionError
 import com.example.sona.data.database.SonaDatabase
+import com.example.sona.data.repository.PlaylistRepository
 import com.example.sona.data.repository.SongRepository
 import com.example.sona.domain.model.Song
+import com.example.sona.widget.SonaPlaybackWidgetProvider
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,26 +29,134 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class SonaPlaybackService : MediaSessionService() {
+@OptIn(UnstableApi::class)
+class SonaPlaybackService : MediaLibraryService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val preferences by lazy {
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
     }
+    private val database by lazy {
+        SonaDatabase.create(applicationContext)
+    }
     private val songRepository by lazy {
-        SongRepository(SonaDatabase.create(applicationContext).songDao())
+        SongRepository(database.songDao())
+    }
+    private val playlistRepository by lazy {
+        PlaylistRepository(database.playlistDao())
     }
 
     private var player: ExoPlayer? = null
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
     private var restorePending = true
+    private var pendingWidgetPlayToggle = false
     private var restoreTimelineChangePending = false
     private var positionPersistenceJob: Job? = null
     private var restoringMediaId: String? = null
     private var lastPersistedSnapshot: PersistedPlaybackSnapshot? = null
+
+    private val librarySessionCallback = object : MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(
+                LibraryResult.ofItem(SonaMediaLibraryTree.rootNode().toMediaItem(), params),
+            )
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = launchLibraryFuture {
+            val songs = songRepository.songs.first()
+            val playlists = playlistRepository.playlists.first()
+            val playlistSongs = if (parentId.startsWith("sona:playlist:")) {
+                val id = parentId.removePrefix("sona:playlist:").toLongOrNull()
+                if (id != null) playlistRepository.observePlaylistSongs(id).first() else emptyList()
+            } else {
+                emptyList()
+            }
+            val nodes = SonaMediaLibraryTree.childrenFor(
+                parentId = parentId,
+                songs = songs,
+                playlists = playlists,
+                playlistSongsProvider = { playlistSongs },
+            )
+            val pagedItems = SonaMediaLibraryTree.paginate(nodes, page, pageSize)
+                .map { it.toMediaItem() }
+            LibraryResult.ofItemList(pagedItems, params)
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> = launchLibraryFuture {
+            val songs = songRepository.songs.first()
+            val playlists = playlistRepository.playlists.first()
+            val node = SonaMediaLibraryTree.findNode(mediaId, songs, playlists)
+            if (node == null) {
+                LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            } else {
+                LibraryResult.ofItem(node.toMediaItem(), null)
+            }
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = launchLibraryFuture {
+            val songs = songRepository.songs.first()
+            val count = SonaMediaLibraryTree.searchSongs(songs, query).size
+            withContext(Dispatchers.Main.immediate) {
+                session.notifySearchResultChanged(browser, query, count, params)
+            }
+            LibraryResult.ofVoid()
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = launchLibraryFuture {
+            val songs = songRepository.songs.first()
+            val matches = SonaMediaLibraryTree.searchSongs(songs, query)
+            val pagedItems = SonaMediaLibraryTree.paginate(matches, page, pageSize)
+                .map { it.toMediaItem() }
+            LibraryResult.ofItemList(pagedItems, params)
+        }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> = launchLibraryFuture {
+            val ids = mediaItems.mapNotNull { it.mediaId.toLongOrNull() }
+            val songsById = songRepository.getSongs(ids).associateBy(Song::id)
+            mediaItems.map { item ->
+                if (item.localConfiguration != null) {
+                    item
+                } else {
+                    val song = item.mediaId.toLongOrNull()?.let(songsById::get)
+                    song?.toBrowseablePlayableMediaItem() ?: item
+                }
+            }.toMutableList()
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -57,6 +176,7 @@ class SonaPlaybackService : MediaSessionService() {
 
         override fun onEvents(player: Player, events: Player.Events) {
             persistPlaybackState()
+            updateWidgetFromPlayer(player)
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -84,11 +204,17 @@ class SonaPlaybackService : MediaSessionService() {
             addListener(playerListener)
         }
         player = createdPlayer
-        mediaSession = MediaSession.Builder(this, createdPlayer).build()
+        mediaSession = MediaLibrarySession.Builder(this, createdPlayer, librarySessionCallback).build()
         restorePlaybackState(createdPlayer)
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val result = super.onStartCommand(intent, flags, startId)
+        handleWidgetAction(intent?.action)
+        return result
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
 
     override fun onDestroy() {
@@ -167,13 +293,71 @@ class SonaPlaybackService : MediaSessionService() {
                     restoredPosition,
                 )
                 player.prepare()
-                if (shouldResume) player.play()
+                if (shouldResume || pendingWidgetPlayToggle) {
+                    pendingWidgetPlayToggle = false
+                    player.play()
+                }
             }
 
             restorePending = false
             persistPlaybackState()
+            updateWidgetFromPlayer(player)
             startPositionPersistence()
         }
+    }
+
+    private fun handleWidgetAction(action: String?) {
+        val currentPlayer = player ?: return
+        when (action) {
+            SonaPlaybackWidgetProvider.ACTION_WIDGET_PLAY_PAUSE -> {
+                if (restorePending && currentPlayer.mediaItemCount == 0) {
+                    pendingWidgetPlayToggle = true
+                    return
+                }
+                if (currentPlayer.mediaItemCount == 0) return
+                if (currentPlayer.isPlaying) currentPlayer.pause() else currentPlayer.play()
+            }
+            SonaPlaybackWidgetProvider.ACTION_WIDGET_NEXT -> {
+                if (currentPlayer.hasNextMediaItem()) {
+                    currentPlayer.seekToNextMediaItem()
+                    currentPlayer.play()
+                }
+            }
+            SonaPlaybackWidgetProvider.ACTION_WIDGET_PREVIOUS -> {
+                if (currentPlayer.hasPreviousMediaItem()) {
+                    currentPlayer.seekToPreviousMediaItem()
+                    currentPlayer.play()
+                } else if (currentPlayer.mediaItemCount > 0) {
+                    currentPlayer.seekTo(0L)
+                }
+            }
+        }
+        updateWidgetFromPlayer(currentPlayer)
+    }
+
+    private fun updateWidgetFromPlayer(player: Player) {
+        val metadata = player.currentMediaItem?.mediaMetadata
+        SonaPlaybackWidgetProvider.updateAllWidgets(
+            context = applicationContext,
+            title = metadata?.title?.toString(),
+            artist = metadata?.artist?.toString(),
+            isPlaying = player.isPlaying,
+        )
+    }
+
+    private fun <T> launchLibraryFuture(block: suspend () -> T): ListenableFuture<T> {
+        val future = SettableFuture.create<T>()
+        serviceScope.launch {
+            try {
+                future.set(withContext(Dispatchers.IO) { block() })
+            } catch (error: CancellationException) {
+                future.cancel(false)
+                throw error
+            } catch (error: Throwable) {
+                future.setException(error)
+            }
+        }
+        return future
     }
 
     private fun startPositionPersistence() {
