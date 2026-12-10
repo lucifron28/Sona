@@ -121,9 +121,7 @@ fun SonaDefaultAlbumArt(
                 )
             }
 
-            // Sona Logo in the center
-            // TODO: Replace with R.drawable.sona_symbol if a specific symbol asset is provided later.
-            // Currently using R.drawable.sona_logo as the fallback/placeholder.
+            // Sona emblem centered inside the vinyl disc.
             Image(
                 painter = painterResource(id = R.drawable.sona_logo),
                 contentDescription = "Sona Logo",

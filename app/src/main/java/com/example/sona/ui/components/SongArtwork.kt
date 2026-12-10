@@ -32,7 +32,8 @@ fun SongArtwork(
         }
     }
 
-    if (artwork == null) {
+    val loadedArtwork = artwork
+    if (loadedArtwork == null) {
         SonaDefaultAlbumArt(
             isPlaying = isPlaying,
             modifier = modifier,
@@ -40,7 +41,7 @@ fun SongArtwork(
         )
     } else {
         Image(
-            bitmap = artwork!!,
+            bitmap = loadedArtwork,
             contentDescription = "Album artwork",
             modifier = modifier.clip(MaterialTheme.shapes.small),
             contentScale = ContentScale.Crop,

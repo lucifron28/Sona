@@ -37,6 +37,7 @@ class SonaPlaybackService : MediaSessionService() {
     private var restoreTimelineChangePending = false
     private var positionPersistenceJob: Job? = null
     private var restoringMediaId: String? = null
+    private var lastPersistedSnapshot: PersistedPlaybackSnapshot? = null
 
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -194,17 +195,39 @@ class SonaPlaybackService : MediaSessionService() {
         val currentIndex = player.currentMediaItemIndex
             .takeIf { it in 0 until player.mediaItemCount } ?: -1
         val position = if (currentIndex >= 0) player.currentPosition.coerceAtLeast(0L) else 0L
+        val speed = normalizePlaybackSpeed(player.playbackParameters.speed)
+        val snapshot = PersistedPlaybackSnapshot(
+            queueIds = queueIds,
+            currentIndex = currentIndex,
+            positionMs = position,
+            shuffleEnabled = player.shuffleModeEnabled,
+            repeatMode = player.repeatMode,
+            playbackSpeed = speed,
+            playWhenReady = player.playWhenReady,
+        )
+        if (snapshot == lastPersistedSnapshot) return
+        lastPersistedSnapshot = snapshot
 
         preferences.edit()
-            .putString(KEY_QUEUE_IDS, queueIds)
-            .putInt(KEY_CURRENT_INDEX, currentIndex)
-            .putLong(KEY_POSITION_MS, position)
-            .putBoolean(KEY_SHUFFLE_ENABLED, player.shuffleModeEnabled)
-            .putInt(KEY_REPEAT_MODE, player.repeatMode)
-            .putFloat(KEY_PLAYBACK_SPEED, normalizePlaybackSpeed(player.playbackParameters.speed))
-            .putBoolean(KEY_PLAY_WHEN_READY, player.playWhenReady)
+            .putString(KEY_QUEUE_IDS, snapshot.queueIds)
+            .putInt(KEY_CURRENT_INDEX, snapshot.currentIndex)
+            .putLong(KEY_POSITION_MS, snapshot.positionMs)
+            .putBoolean(KEY_SHUFFLE_ENABLED, snapshot.shuffleEnabled)
+            .putInt(KEY_REPEAT_MODE, snapshot.repeatMode)
+            .putFloat(KEY_PLAYBACK_SPEED, snapshot.playbackSpeed)
+            .putBoolean(KEY_PLAY_WHEN_READY, snapshot.playWhenReady)
             .apply()
     }
+
+    private data class PersistedPlaybackSnapshot(
+        val queueIds: String,
+        val currentIndex: Int,
+        val positionMs: Long,
+        val shuffleEnabled: Boolean,
+        val repeatMode: Int,
+        val playbackSpeed: Float,
+        val playWhenReady: Boolean,
+    )
 
     private companion object {
         const val PREFERENCES_NAME = "sona_playback_state"
