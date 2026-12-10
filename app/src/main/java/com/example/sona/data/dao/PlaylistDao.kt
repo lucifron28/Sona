@@ -1,10 +1,10 @@
 package com.example.sona.data.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.example.sona.data.entities.PlaylistEntity
 import com.example.sona.data.entities.PlaylistSongCrossRef
 import com.example.sona.data.entities.SongEntity
@@ -43,4 +43,18 @@ interface PlaylistDao {
 
     @Query("UPDATE playlists SET updatedAt = :updatedAt WHERE id = :playlistId")
     suspend fun touchPlaylist(playlistId: Long, updatedAt: Long)
+
+    @Query("UPDATE playlists SET name = :name, updatedAt = :updatedAt WHERE id = :playlistId")
+    suspend fun renamePlaylist(playlistId: Long, name: String, updatedAt: Long)
+
+    @Query("UPDATE playlist_songs SET position = :position WHERE playlistId = :playlistId AND songId = :songId")
+    suspend fun updateSongPosition(playlistId: Long, songId: Long, position: Int)
+
+    @Transaction
+    suspend fun updateSongPositions(playlistId: Long, orderedSongIds: List<Long>, updatedAt: Long) {
+        orderedSongIds.forEachIndexed { index, songId ->
+            updateSongPosition(playlistId, songId, index)
+        }
+        touchPlaylist(playlistId, updatedAt)
+    }
 }

@@ -228,8 +228,16 @@ fun SonaApp(
                     onCreatePlaylist = playlistsViewModel::createPlaylist,
                     onSelectPlaylist = playlistsViewModel::selectPlaylist,
                     onBackToPlaylists = playlistsViewModel::clearSelectedPlaylist,
+                    onRenamePlaylist = playlistsViewModel::startRenamingPlaylist,
+                    onRenameDraftChange = playlistsViewModel::updateRenameDraft,
+                    onConfirmRenamePlaylist = playlistsViewModel::confirmRenamePlaylist,
+                    onDismissRenamePlaylist = playlistsViewModel::dismissRenamePlaylist,
+                    onRequestDeletePlaylist = playlistsViewModel::requestDeletePlaylist,
+                    onConfirmDeletePlaylist = playlistsViewModel::confirmDeletePlaylist,
+                    onDismissDeletePlaylist = playlistsViewModel::dismissDeletePlaylist,
                     onAddSong = playlistsViewModel::addSong,
                     onRemoveSong = playlistsViewModel::removeSong,
+                    onMoveSong = playlistsViewModel::moveSong,
                     onPlaySongs = { songs ->
                         songs.firstOrNull()?.let { firstSong ->
                             appContainer.playerController.play(firstSong, songs)

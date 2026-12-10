@@ -12,12 +12,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RemoveCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +36,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,8 +56,16 @@ fun PlaylistsScreen(
     onCreatePlaylist: () -> Unit,
     onSelectPlaylist: (Playlist) -> Unit,
     onBackToPlaylists: () -> Unit,
+    onRenamePlaylist: (Playlist) -> Unit,
+    onRenameDraftChange: (String) -> Unit,
+    onConfirmRenamePlaylist: () -> Unit,
+    onDismissRenamePlaylist: () -> Unit,
+    onRequestDeletePlaylist: (Playlist) -> Unit,
+    onConfirmDeletePlaylist: () -> Unit,
+    onDismissDeletePlaylist: () -> Unit,
     onAddSong: (Song) -> Unit,
     onRemoveSong: (Song) -> Unit,
+    onMoveSong: (Int, Int) -> Unit,
     onPlaySongs: (List<Song>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -53,8 +74,11 @@ fun PlaylistsScreen(
             contentPadding = contentPadding,
             uiState = uiState,
             onBack = onBackToPlaylists,
+            onRenamePlaylist = { onRenamePlaylist(uiState.selectedPlaylist) },
+            onDeletePlaylist = { onRequestDeletePlaylist(uiState.selectedPlaylist) },
             onAddSong = onAddSong,
             onRemoveSong = onRemoveSong,
+            onMoveSong = onMoveSong,
             onPlaySongs = onPlaySongs,
             modifier = modifier,
         )
@@ -65,7 +89,26 @@ fun PlaylistsScreen(
             onNameChange = onNameChange,
             onCreatePlaylist = onCreatePlaylist,
             onSelectPlaylist = onSelectPlaylist,
+            onRenamePlaylist = onRenamePlaylist,
+            onDeletePlaylist = onRequestDeletePlaylist,
             modifier = modifier,
+        )
+    }
+
+    uiState.renamePlaylist?.let {
+        RenamePlaylistDialog(
+            nameDraft = uiState.renameDraft,
+            onNameChange = onRenameDraftChange,
+            onConfirm = onConfirmRenamePlaylist,
+            onDismiss = onDismissRenamePlaylist,
+        )
+    }
+
+    uiState.deleteConfirmationPlaylist?.let { playlist ->
+        DeletePlaylistDialog(
+            playlist = playlist,
+            onConfirm = onConfirmDeletePlaylist,
+            onDismiss = onDismissDeletePlaylist,
         )
     }
 }
@@ -77,6 +120,8 @@ private fun PlaylistList(
     onNameChange: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
     onSelectPlaylist: (Playlist) -> Unit,
+    onRenamePlaylist: (Playlist) -> Unit,
+    onDeletePlaylist: (Playlist) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -124,6 +169,7 @@ private fun PlaylistList(
                     items = uiState.playlists,
                     key = { playlist -> playlist.id },
                 ) { playlist ->
+                    var menuExpanded by remember(playlist.id) { mutableStateOf(false) }
                     ListItem(
                         modifier = Modifier.clickable { onSelectPlaylist(playlist) },
                         headlineContent = {
@@ -135,6 +181,50 @@ private fun PlaylistList(
                         },
                         supportingContent = {
                             Text(text = "Tap to edit")
+                        },
+                        trailingContent = {
+                            androidx.compose.foundation.layout.Box {
+                                IconButton(onClick = { menuExpanded = true }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.MoreVert,
+                                        contentDescription = "More actions for ${playlist.name}",
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Rename") },
+                                        leadingIcon = {
+                                            Icon(Icons.Filled.Edit, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onRenamePlaylist(playlist)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Delete",
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Filled.Delete,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onDeletePlaylist(playlist)
+                                        },
+                                    )
+                                }
+                            }
                         },
                     )
                     HorizontalDivider()
@@ -149,12 +239,16 @@ private fun PlaylistDetail(
     contentPadding: PaddingValues,
     uiState: PlaylistsUiState,
     onBack: () -> Unit,
+    onRenamePlaylist: () -> Unit,
+    onDeletePlaylist: () -> Unit,
     onAddSong: (Song) -> Unit,
     onRemoveSong: (Song) -> Unit,
+    onMoveSong: (Int, Int) -> Unit,
     onPlaySongs: (List<Song>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val selectedPlaylist = uiState.selectedPlaylist ?: return
+    var headerMenuExpanded by remember(selectedPlaylist.id) { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -189,6 +283,48 @@ private fun PlaylistDetail(
                     contentDescription = "Play playlist",
                 )
             }
+            androidx.compose.foundation.layout.Box {
+                IconButton(onClick = { headerMenuExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Playlist options",
+                    )
+                }
+                DropdownMenu(
+                    expanded = headerMenuExpanded,
+                    onDismissRequest = { headerMenuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Rename playlist") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Edit, contentDescription = null)
+                        },
+                        onClick = {
+                            headerMenuExpanded = false
+                            onRenamePlaylist()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "Delete playlist",
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        onClick = {
+                            headerMenuExpanded = false
+                            onDeletePlaylist()
+                        },
+                    )
+                }
+            }
         }
 
         Text(
@@ -202,12 +338,12 @@ private fun PlaylistDetail(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            SongList(
+            PlaylistSongList(
                 songs = uiState.playlistSongs,
                 modifier = Modifier.weight(1f),
-                actionIcon = Icons.Filled.RemoveCircle,
-                actionContentDescription = "Remove from playlist",
-                onAction = onRemoveSong,
+                onMoveUp = { index -> onMoveSong(index, index - 1) },
+                onMoveDown = { index -> onMoveSong(index, index + 1) },
+                onRemoveSong = onRemoveSong,
             )
         }
 
@@ -231,6 +367,131 @@ private fun PlaylistDetail(
             )
         }
     }
+}
+
+@Composable
+private fun PlaylistSongList(
+    songs: List<Song>,
+    onMoveUp: (Int) -> Unit,
+    onMoveDown: (Int) -> Unit,
+    onRemoveSong: (Song) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier = modifier.fillMaxWidth()) {
+        itemsIndexed(
+            items = songs,
+            key = { _, song -> song.id },
+        ) { index, song ->
+            ListItem(
+                headlineContent = {
+                    Text(
+                        text = song.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                supportingContent = {
+                    Text(
+                        text = song.artist,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { onMoveUp(index) },
+                            enabled = index > 0,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowUp,
+                                contentDescription = "Move ${song.title} up",
+                            )
+                        }
+                        IconButton(
+                            onClick = { onMoveDown(index) },
+                            enabled = index < songs.lastIndex,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = "Move ${song.title} down",
+                            )
+                        }
+                        IconButton(onClick = { onRemoveSong(song) }) {
+                            Icon(
+                                imageVector = Icons.Filled.RemoveCircle,
+                                contentDescription = "Remove from playlist",
+                            )
+                        }
+                    }
+                },
+            )
+            HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+private fun RenamePlaylistDialog(
+    nameDraft: String,
+    onNameChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Rename playlist") },
+        text = {
+            OutlinedTextField(
+                value = nameDraft,
+                onValueChange = onNameChange,
+                label = { Text(text = "Playlist name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = nameDraft.isNotBlank(),
+            ) {
+                Text(text = "Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun DeletePlaylistDialog(
+    playlist: Playlist,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Delete playlist?") },
+        text = {
+            Text(text = "Delete \"${playlist.name}\"? Songs in your library won't be deleted.")
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = "Delete",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancel")
+            }
+        },
+    )
 }
 
 @Composable

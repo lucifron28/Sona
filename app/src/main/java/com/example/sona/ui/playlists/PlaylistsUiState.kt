@@ -9,4 +9,7 @@ data class PlaylistsUiState(
     val playlistSongs: List<Song> = emptyList(),
     val availableSongs: List<Song> = emptyList(),
     val newPlaylistName: String = "",
+    val renamePlaylist: Playlist? = null,
+    val renameDraft: String = "",
+    val deleteConfirmationPlaylist: Playlist? = null,
 )

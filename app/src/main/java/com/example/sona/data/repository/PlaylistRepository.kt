@@ -32,8 +32,19 @@ class PlaylistRepository(
         )
     }
 
+    suspend fun renamePlaylist(playlistId: Long, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return
+        playlistDao.renamePlaylist(playlistId, trimmed, now())
+    }
+
     suspend fun deletePlaylist(playlistId: Long) {
         playlistDao.deletePlaylist(playlistId)
+    }
+
+    suspend fun reorderPlaylistSongs(playlistId: Long, orderedSongIds: List<Long>) {
+        if (orderedSongIds.isEmpty()) return
+        playlistDao.updateSongPositions(playlistId, orderedSongIds, now())
     }
 
     suspend fun addSongToPlaylist(playlistId: Long, songId: Long) {
