@@ -1,6 +1,7 @@
 package com.example.sona.data.settings
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -17,9 +18,20 @@ class SettingsRepository(
             preferences[THEME_PREFERENCE_KEY]?.toThemePreference() ?: ThemePreference.SYSTEM
         }
 
+    val onboardingCompleted: Flow<Boolean> = context.settingsDataStore.data
+        .map { preferences ->
+            preferences[ONBOARDING_COMPLETED_KEY] ?: false
+        }
+
     suspend fun setThemePreference(themePreference: ThemePreference) {
         context.settingsDataStore.edit { preferences ->
             preferences[THEME_PREFERENCE_KEY] = themePreference.name
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[ONBOARDING_COMPLETED_KEY] = completed
         }
     }
 
@@ -29,5 +41,6 @@ class SettingsRepository(
 
     private companion object {
         val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
+        val ONBOARDING_COMPLETED_KEY = booleanPreferencesKey("onboarding_completed")
     }
 }

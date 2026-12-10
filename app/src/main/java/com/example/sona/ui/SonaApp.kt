@@ -1,5 +1,7 @@
 package com.example.sona.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
@@ -22,12 +24,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.sona.R
+import com.example.sona.storage.deviceAudioPermission
+import com.example.sona.storage.hasDeviceAudioPermission
+import com.example.sona.ui.onboarding.OnboardingDialog
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -64,8 +72,20 @@ fun SonaApp(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val playbackState by appContainer.playerController.playbackState.collectAsStateWithLifecycle()
+    val onboardingCompleted by appContainer.settingsRepository.onboardingCompleted
+        .collectAsStateWithLifecycle(initialValue = null)
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     var showNowPlayingSheet by remember { mutableStateOf(false) }
+    var pendingOnboardingScan by remember { mutableStateOf(false) }
     val nowPlayingSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val onboardingPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            pendingOnboardingScan = true
+        }
+    }
     LaunchedEffect(sharedUrl) {
         if (sharedUrl != null) {
             navController.navigate(SonaDestination.Downloads.route) {
@@ -78,6 +98,7 @@ fun SonaApp(
             songRepository = appContainer.songRepository,
             playlistRepository = appContainer.playlistRepository,
             appMusicStorage = appContainer.appMusicStorage,
+            mediaStoreScanner = appContainer.mediaStoreScanner,
         )
     }
     val settingsViewModelFactory = remember(appContainer) {
@@ -161,11 +182,19 @@ fun SonaApp(
                     factory = libraryViewModelFactory,
                 )
                 val uiState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(pendingOnboardingScan) {
+                    if (pendingOnboardingScan) {
+                        pendingOnboardingScan = false
+                        libraryViewModel.scanDeviceMusic()
+                    }
+                }
 
                 LibraryScreen(
                     contentPadding = innerPadding,
                     uiState = uiState,
                     onImportAudio = libraryViewModel::importAudio,
+                    onScanDeviceMusic = libraryViewModel::scanDeviceMusic,
+                    onScanPermissionDenied = libraryViewModel::reportScanPermissionDenied,
                     onSongClick = { song, queue ->
                         appContainer.playerController.play(song, queue)
                     },
@@ -188,6 +217,7 @@ fun SonaApp(
                     onEditArtistChange = libraryViewModel::updateEditArtist,
                     onSaveEdit = libraryViewModel::saveEditedTrack,
                     onDismissEdit = libraryViewModel::dismissEditor,
+                    onClearStatusMessage = libraryViewModel::clearStatusMessage,
                     onClearError = libraryViewModel::clearError,
                 )
             }
@@ -260,6 +290,7 @@ fun SonaApp(
                     uiState = uiState,
                     onThemeSelected = settingsViewModel::setThemePreference,
                     onUpdateDownloader = settingsViewModel::updateDownloader,
+                    onShowOnboarding = settingsViewModel::showOnboarding,
                 )
             }
         }
@@ -289,6 +320,29 @@ fun SonaApp(
                 onUndoQueueRemoval = appContainer.playerController::restoreQueueItem,
             )
         }
+    }
+
+    if (onboardingCompleted == false) {
+        OnboardingDialog(
+            onScanDeviceMusic = {
+                coroutineScope.launch {
+                    appContainer.settingsRepository.setOnboardingCompleted(true)
+                }
+                navController.navigate(SonaDestination.Library.route) {
+                    launchSingleTop = true
+                }
+                if (context.hasDeviceAudioPermission()) {
+                    pendingOnboardingScan = true
+                } else {
+                    onboardingPermissionLauncher.launch(deviceAudioPermission())
+                }
+            },
+            onGetStarted = {
+                coroutineScope.launch {
+                    appContainer.settingsRepository.setOnboardingCompleted(true)
+                }
+            },
+        )
     }
 }
 

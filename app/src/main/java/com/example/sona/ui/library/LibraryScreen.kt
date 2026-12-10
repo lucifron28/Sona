@@ -23,13 +23,17 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.platform.LocalContext
+import com.example.sona.storage.deviceAudioPermission
+import com.example.sona.storage.hasDeviceAudioPermission
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -63,6 +67,8 @@ fun LibraryScreen(
     contentPadding: PaddingValues,
     uiState: LibraryUiState,
     onImportAudio: (android.net.Uri) -> Unit,
+    onScanDeviceMusic: () -> Unit,
+    onScanPermissionDenied: () -> Unit,
     onSongClick: (Song, List<Song>) -> Unit,
     onViewSelected: (LibraryView) -> Unit,
     onFilterSelected: (LibraryFilter) -> Unit,
@@ -83,13 +89,31 @@ fun LibraryScreen(
     onEditArtistChange: (String) -> Unit,
     onSaveEdit: () -> Unit,
     onDismissEdit: () -> Unit,
+    onClearStatusMessage: () -> Unit,
     onClearError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         uri?.let(onImportAudio)
+    }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            onScanDeviceMusic()
+        } else {
+            onScanPermissionDenied()
+        }
+    }
+    val triggerScanDeviceMusic = {
+        if (context.hasDeviceAudioPermission()) {
+            onScanDeviceMusic()
+        } else {
+            audioPermissionLauncher.launch(deviceAudioPermission())
+        }
     }
 
     Column(
@@ -105,6 +129,7 @@ fun LibraryScreen(
             query = uiState.searchQuery,
             onQueryChange = onSearchQueryChange,
             isImporting = uiState.isImporting,
+            onScanDeviceClick = triggerScanDeviceMusic,
             onImportClick = {
                 audioPickerLauncher.launch(arrayOf("audio/*"))
             },
@@ -118,10 +143,19 @@ fun LibraryScreen(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
+        uiState.statusMessage?.let { statusMessage ->
+            StatusBanner(
+                message = statusMessage,
+                isError = false,
+                onDismiss = onClearStatusMessage,
+            )
+        }
+
         uiState.errorMessage?.let { errorMessage ->
-            ImportError(
+            StatusBanner(
                 message = errorMessage,
-                onClearError = onClearError,
+                isError = true,
+                onDismiss = onClearError,
             )
         }
 
@@ -141,6 +175,7 @@ fun LibraryScreen(
                 LibraryEmptyState(
                     uiState = uiState,
                     onImportClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                    onScanDeviceClick = triggerScanDeviceMusic,
                     onClearSearch = { onSearchQueryChange("") },
                     onShowAllSongs = {
                         onFilterSelected(LibraryFilter.ALL)
@@ -228,6 +263,7 @@ private fun LibrarySearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     isImporting: Boolean,
+    onScanDeviceClick: () -> Unit,
     onImportClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -254,6 +290,15 @@ private fun LibrarySearchField(
                             contentDescription = "Clear search",
                         )
                     }
+                }
+                IconButton(
+                    onClick = onScanDeviceClick,
+                    enabled = !isImporting,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.FolderOpen,
+                        contentDescription = "Scan device music",
+                    )
                 }
                 IconButton(
                     onClick = onImportClick,
@@ -294,9 +339,10 @@ private fun LibraryFilters(
 
 
 @Composable
-private fun ImportError(
+private fun StatusBanner(
     message: String,
-    onClearError: () -> Unit,
+    isError: Boolean,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -308,10 +354,14 @@ private fun ImportError(
         Text(
             text = message,
             modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.error,
+            color = if (isError) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
             style = MaterialTheme.typography.bodyMedium,
         )
-        TextButton(onClick = onClearError) {
+        TextButton(onClick = onDismiss) {
             Text(text = "Dismiss")
         }
     }
@@ -321,6 +371,7 @@ private fun ImportError(
 private fun LibraryEmptyState(
     uiState: LibraryUiState,
     onImportClick: () -> Unit,
+    onScanDeviceClick: () -> Unit,
     onClearSearch: () -> Unit,
     onShowAllSongs: () -> Unit,
     modifier: Modifier = Modifier,
@@ -396,6 +447,11 @@ private fun LibraryEmptyState(
                 modifier = Modifier.padding(top = 4.dp),
             ) {
                 Text(text = actionLabel)
+            }
+            if (isLibraryEmpty) {
+                TextButton(onClick = onScanDeviceClick) {
+                    Text(text = "Scan device music")
+                }
             }
         }
     }

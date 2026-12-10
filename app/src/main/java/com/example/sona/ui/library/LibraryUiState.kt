@@ -12,6 +12,7 @@ data class LibraryUiState(
     val selectedView: LibraryView = LibraryView.SONGS,
     val searchQuery: String = "",
     val isImporting: Boolean = false,
+    val statusMessage: String? = null,
     val errorMessage: String? = null,
     val selectedGroup: SelectedLibraryGroup? = null,
     val editState: TrackEditState? = null,

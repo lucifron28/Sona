@@ -9,6 +9,7 @@ import com.example.sona.data.repository.SongRepository
 import com.example.sona.domain.model.Playlist
 import com.example.sona.domain.model.Song
 import com.example.sona.storage.AppMusicStorage
+import com.example.sona.storage.MediaStoreScanner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +23,7 @@ class LibraryViewModel(
     private val songRepository: SongRepository,
     private val playlistRepository: PlaylistRepository,
     private val appMusicStorage: AppMusicStorage,
+    private val mediaStoreScanner: MediaStoreScanner,
 ) : ViewModel() {
     private val importState = MutableStateFlow(ImportState())
     private val selectedFilter = MutableStateFlow(LibraryFilter.ALL)
@@ -121,6 +123,7 @@ class LibraryViewModel(
             selectedView = controls.view,
             searchQuery = controls.query,
             isImporting = importState.isImporting,
+            statusMessage = importState.statusMessage,
             errorMessage = importState.errorMessage,
             selectedGroup = content.selectedGroup,
             editState = controls.editForm?.toTrackEditState(songs),
@@ -137,7 +140,7 @@ class LibraryViewModel(
 
     fun importAudio(uri: Uri) {
         viewModelScope.launch {
-            importState.update { it.copy(isImporting = true, errorMessage = null) }
+            importState.update { it.copy(isImporting = true, statusMessage = null, errorMessage = null) }
 
             runCatching {
                 val song = appMusicStorage.importAudio(uri)
@@ -153,6 +156,54 @@ class LibraryViewModel(
                 importState.update { it.copy(isImporting = false) }
             }
         }
+    }
+
+    fun scanDeviceMusic() {
+        if (importState.value.isImporting) return
+        viewModelScope.launch {
+            importState.update { it.copy(isImporting = true, statusMessage = null, errorMessage = null) }
+
+            runCatching {
+                val discovered = mediaStoreScanner.scanAudio()
+                var addedCount = 0
+                for (song in discovered) {
+                    val alreadyPresent = songRepository.getSongByUri(song.uri) != null
+                    songRepository.addSong(song)
+                    if (!alreadyPresent) addedCount++
+                }
+                discovered.size to addedCount
+            }.onFailure { error ->
+                importState.update {
+                    it.copy(
+                        isImporting = false,
+                        errorMessage = error.message ?: "Device scan failed.",
+                    )
+                }
+            }.onSuccess { (foundCount, addedCount) ->
+                val message = when {
+                    foundCount == 0 -> "No audio files found on device."
+                    addedCount == 0 -> "Scanned $foundCount songs; library is up to date."
+                    addedCount == 1 -> "Added 1 new song from device."
+                    else -> "Added $addedCount new songs from device."
+                }
+                importState.update {
+                    it.copy(
+                        isImporting = false,
+                        statusMessage = message,
+                    )
+                }
+            }
+        }
+    }
+
+    fun reportScanPermissionDenied() {
+        importState.update {
+            it.copy(errorMessage = "Audio permission is needed to scan device music.")
+        }
+    }
+
+    fun clearStatusMessage() {
+        importState.update { it.copy(statusMessage = null) }
     }
 
     fun clearError() {
@@ -279,6 +330,7 @@ class LibraryViewModel(
 
 private data class ImportState(
     val isImporting: Boolean = false,
+    val statusMessage: String? = null,
     val errorMessage: String? = null,
 )
 
@@ -341,11 +393,17 @@ class LibraryViewModelFactory(
     private val songRepository: SongRepository,
     private val playlistRepository: PlaylistRepository,
     private val appMusicStorage: AppMusicStorage,
+    private val mediaStoreScanner: MediaStoreScanner,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(LibraryViewModel::class.java)) {
-            return LibraryViewModel(songRepository, playlistRepository, appMusicStorage) as T
+            return LibraryViewModel(
+                songRepository,
+                playlistRepository,
+                appMusicStorage,
+                mediaStoreScanner,
+            ) as T
         }
         error("Unknown ViewModel class ${modelClass.name}")
     }

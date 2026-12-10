@@ -39,6 +39,12 @@ class SettingsViewModel(
         }
     }
 
+    fun showOnboarding() {
+        viewModelScope.launch {
+            settingsRepository.setOnboardingCompleted(false)
+        }
+    }
+
     fun updateDownloader() {
         if (downloaderUpdateState.value.isUpdating) return
         downloaderUpdateState.value = DownloaderUpdateState(isUpdating = true)

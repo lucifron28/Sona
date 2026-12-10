@@ -9,6 +9,7 @@ import com.example.sona.data.settings.SettingsRepository
 import com.example.sona.downloader.UrlImportManager
 import com.example.sona.playback.PlayerController
 import com.example.sona.storage.AppMusicStorage
+import com.example.sona.storage.MediaStoreScanner
 
 class AppContainer(context: Context) {
     val applicationContext: Context = context.applicationContext
@@ -40,6 +41,10 @@ class AppContainer(context: Context) {
 
     val appMusicStorage: AppMusicStorage by lazy {
         AppMusicStorage(applicationContext)
+    }
+
+    val mediaStoreScanner: MediaStoreScanner by lazy {
+        MediaStoreScanner(applicationContext)
     }
 
     val playerController: PlayerController by lazy {
