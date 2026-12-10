@@ -56,11 +56,17 @@ Import local audio or authorized URLs, edit metadata, organize playback, and lis
 
 ## Features
 
-- Local audio import through the Android file picker without broad storage permissions; embedded artwork is extracted when available.
+- Local audio import through the Android file picker and MediaStore device music scanning; embedded artwork is extracted when available.
 - Room-backed library persistence for songs, metadata, playlists, and download records, with migrations from every supported database version.
-- Media3 playback with queue, shuffle, repeat, seek, next, and previous controls; queue and position restore after process restart.
+- Smart playlists (Most played, Recently added, Recently played, Favorites) plus playlist rename, delete, and song reordering.
+- Media3 `MediaLibraryService` playback with queue, play-next/add-to-queue, shuffle, repeat, speed control, sleep timer, and Android Auto browse/search support.
+- Home-screen playback widget with previous, play/pause, and next controls.
+- Synced `.lrc` and plain-text lyrics with sidecar detection, file import, editing, and tap-to-seek.
+- Equalizer presets and per-band tuning, bass boost, and configurable crossfade transitions.
+- JSON backup and restore for library metadata and playlists.
+- First-run onboarding guide and revisit option in Settings.
 - Audio-focus handling and pause-on-headphone-disconnect behavior.
-- Searchable library with Songs, Artists, and Albums views, distinct empty states, and album grouping by title and artist.
+- Searchable library with Songs, Artists, Albums views, and Most played / Recently added filters.
 - Artist and album drill-down views that open like folders before playback.
 - Visible track overflow actions, long-press actions, and accessible queue move controls.
 - URL audio import powered by yt-dlp through youtubedl-android.
@@ -131,12 +137,9 @@ Keep your release keystore backed up. Android updates must be signed with the sa
 
 ## Roadmap
 
-- MediaStore scanning for local device music.
-- Lyrics support.
-- Equalizer and audio effects.
-- Smarter playlist management.
-- Better first-run onboarding.
 - Screenshots and demo video in the README.
+- Instrumented UI tests across onboarding, library, and now-playing sheets.
+- Dedicated release signing / Play Store package ID review before store distribution.
 
 ## Contributing
 
