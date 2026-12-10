@@ -289,6 +289,11 @@ fun SonaApp(
                     contentPadding = innerPadding,
                     uiState = uiState,
                     onThemeSelected = settingsViewModel::setThemePreference,
+                    onCrossfadeSelected = settingsViewModel::setCrossfadeSeconds,
+                    onEqualizerEnabledChange = settingsViewModel::setEqualizerEnabled,
+                    onEqualizerPresetSelected = settingsViewModel::selectEqualizerPreset,
+                    onEqualizerBandChange = settingsViewModel::setEqualizerBandLevel,
+                    onBassBoostChange = settingsViewModel::setBassBoostStrength,
                     onUpdateDownloader = settingsViewModel::updateDownloader,
                     onShowOnboarding = settingsViewModel::showOnboarding,
                 )

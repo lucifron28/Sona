@@ -31,6 +31,11 @@ fun SettingsScreen(
     contentPadding: PaddingValues,
     uiState: SettingsUiState,
     onThemeSelected: (ThemePreference) -> Unit,
+    onCrossfadeSelected: (Int) -> Unit,
+    onEqualizerEnabledChange: (Boolean) -> Unit,
+    onEqualizerPresetSelected: (Int) -> Unit,
+    onEqualizerBandChange: (Int, Int) -> Unit,
+    onBassBoostChange: (Int) -> Unit,
     onUpdateDownloader: () -> Unit,
     onShowOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
@@ -64,6 +69,17 @@ fun SettingsScreen(
                 )
             }
         }
+
+        AudioEffectsSection(
+            crossfadeSeconds = uiState.crossfadeSeconds,
+            equalizerConfig = uiState.equalizerConfig,
+            equalizerCapabilities = uiState.equalizerCapabilities,
+            onCrossfadeSelected = onCrossfadeSelected,
+            onEqualizerEnabledChange = onEqualizerEnabledChange,
+            onEqualizerPresetSelected = onEqualizerPresetSelected,
+            onEqualizerBandChange = onEqualizerBandChange,
+            onBassBoostChange = onBassBoostChange,
+        )
 
         Text(
             text = "Download support",

@@ -1,6 +1,7 @@
 package com.example.sona.playback
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -16,6 +17,7 @@ import androidx.media3.session.SessionError
 import com.example.sona.data.database.SonaDatabase
 import com.example.sona.data.repository.PlaylistRepository
 import com.example.sona.data.repository.SongRepository
+import com.example.sona.data.settings.SettingsRepository
 import com.example.sona.domain.model.Song
 import com.example.sona.widget.SonaPlaybackWidgetProvider
 import com.google.common.collect.ImmutableList
@@ -49,6 +51,10 @@ class SonaPlaybackService : MediaLibraryService() {
     private val playlistRepository by lazy {
         PlaylistRepository(database.playlistDao())
     }
+    private val settingsRepository by lazy {
+        SettingsRepository(applicationContext)
+    }
+    private val audioEffectsController = AudioEffectsSessionController()
 
     private var player: ExoPlayer? = null
     private var mediaSession: MediaLibrarySession? = null
@@ -56,6 +62,9 @@ class SonaPlaybackService : MediaLibraryService() {
     private var pendingWidgetPlayToggle = false
     private var restoreTimelineChangePending = false
     private var positionPersistenceJob: Job? = null
+    private var crossfadeJob: Job? = null
+    private var crossfadeSeconds = 0
+    private var fadeInStartedAtElapsedMs = 0L
     private var restoringMediaId: String? = null
     private var lastPersistedSnapshot: PersistedPlaybackSnapshot? = null
 
@@ -166,12 +175,23 @@ class SonaPlaybackService : MediaLibraryService() {
                 return
             }
 
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && crossfadeSeconds > 0) {
+                fadeInStartedAtElapsedMs = SystemClock.elapsedRealtime()
+            } else {
+                fadeInStartedAtElapsedMs = 0L
+                player?.volume = 1.0f
+            }
+
             if (mediaId != restoringMediaId) restoringMediaId = null
             mediaId?.toLongOrNull()?.let { songId ->
                 serviceScope.launch(Dispatchers.IO) {
                     songRepository.recordPlayed(songId, System.currentTimeMillis())
                 }
             }
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            audioEffectsController.attachToSession(audioSessionId)
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -204,7 +224,9 @@ class SonaPlaybackService : MediaLibraryService() {
             addListener(playerListener)
         }
         player = createdPlayer
+        audioEffectsController.attachToSession(createdPlayer.audioSessionId)
         mediaSession = MediaLibrarySession.Builder(this, createdPlayer, librarySessionCallback).build()
+        observeAudioSettings(createdPlayer)
         restorePlaybackState(createdPlayer)
     }
 
@@ -221,6 +243,8 @@ class SonaPlaybackService : MediaLibraryService() {
         if ((player?.mediaItemCount ?: 0) > 0) restorePending = false
         persistPlaybackState()
         positionPersistenceJob?.cancel()
+        crossfadeJob?.cancel()
+        audioEffectsController.release()
         serviceScope.cancel()
         mediaSession?.run {
             player.removeListener(playerListener)
@@ -370,6 +394,62 @@ class SonaPlaybackService : MediaLibraryService() {
         }
     }
 
+    private fun observeAudioSettings(exoPlayer: ExoPlayer) {
+        serviceScope.launch {
+            settingsRepository.equalizerConfig.collect { config ->
+                audioEffectsController.applyConfig(config)
+            }
+        }
+        serviceScope.launch {
+            settingsRepository.crossfadeSeconds.collect { seconds ->
+                crossfadeSeconds = seconds
+                if (seconds <= 0) {
+                    crossfadeJob?.cancel()
+                    crossfadeJob = null
+                    exoPlayer.volume = 1.0f
+                } else {
+                    startCrossfadeLoop(exoPlayer)
+                }
+            }
+        }
+    }
+
+    private fun startCrossfadeLoop(exoPlayer: ExoPlayer) {
+        if (crossfadeJob?.isActive == true) return
+        crossfadeJob = serviceScope.launch {
+            while (isActive) {
+                val seconds = crossfadeSeconds
+                if (seconds <= 0 || !exoPlayer.isPlaying) {
+                    if (exoPlayer.volume != 1.0f) exoPlayer.volume = 1.0f
+                } else {
+                    val fadeInDurationMs = (seconds * 500L).coerceAtLeast(1L)
+                    val fadeInProgress = if (fadeInStartedAtElapsedMs > 0L) {
+                        val elapsed = (SystemClock.elapsedRealtime() - fadeInStartedAtElapsedMs)
+                            .coerceAtLeast(0L)
+                        if (elapsed >= fadeInDurationMs) {
+                            fadeInStartedAtElapsedMs = 0L
+                            1.0f
+                        } else {
+                            elapsed.toFloat() / fadeInDurationMs.toFloat()
+                        }
+                    } else {
+                        1.0f
+                    }
+                    val durationMs = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+                    exoPlayer.volume = computeCrossfadeVolume(
+                        positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                        durationMs = durationMs,
+                        crossfadeSeconds = seconds,
+                        fadeInProgress = fadeInProgress,
+                        hasNextItem = exoPlayer.hasNextMediaItem() &&
+                            exoPlayer.repeatMode != Player.REPEAT_MODE_ONE,
+                    )
+                }
+                delay(CROSSFADE_TICK_MS)
+            }
+        }
+    }
+
     private fun persistPlaybackState() {
         if (restorePending) return
         val player = player ?: return
@@ -423,5 +503,6 @@ class SonaPlaybackService : MediaLibraryService() {
         const val KEY_PLAYBACK_SPEED = "playback_speed"
         const val KEY_PLAY_WHEN_READY = "play_when_ready"
         const val POSITION_PERSISTENCE_INTERVAL_MS = 1_000L
+        const val CROSSFADE_TICK_MS = 100L
     }
 }

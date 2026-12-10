@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.sona.data.settings.SettingsRepository
 import com.example.sona.data.settings.ThemePreference
 import com.example.sona.downloader.UrlImportManager
+import com.example.sona.playback.EqualizerCapabilityRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -20,10 +21,16 @@ class SettingsViewModel(
 
     val uiState = combine(
         settingsRepository.themePreference,
+        settingsRepository.crossfadeSeconds,
+        settingsRepository.equalizerConfig,
+        EqualizerCapabilityRegistry.capabilities,
         downloaderUpdateState,
-    ) { themePreference, updateState ->
+    ) { themePreference, crossfadeSeconds, equalizerConfig, capabilities, updateState ->
         SettingsUiState(
             selectedTheme = themePreference,
+            crossfadeSeconds = crossfadeSeconds,
+            equalizerConfig = equalizerConfig,
+            equalizerCapabilities = capabilities,
             isUpdatingDownloader = updateState.isUpdating,
             downloaderMessage = updateState.message,
         )
@@ -36,6 +43,47 @@ class SettingsViewModel(
     fun setThemePreference(themePreference: ThemePreference) {
         viewModelScope.launch {
             settingsRepository.setThemePreference(themePreference)
+        }
+    }
+
+    fun setCrossfadeSeconds(seconds: Int) {
+        viewModelScope.launch {
+            settingsRepository.setCrossfadeSeconds(seconds)
+        }
+    }
+
+    fun setEqualizerEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setEqualizerEnabled(enabled)
+        }
+    }
+
+    fun selectEqualizerPreset(presetIndex: Int) {
+        viewModelScope.launch {
+            settingsRepository.setEqualizerPreset(presetIndex)
+        }
+    }
+
+    fun setEqualizerBandLevel(bandIndex: Int, levelMb: Int) {
+        val currentState = uiState.value
+        val bandCount = currentState.equalizerCapabilities.bands.size
+        if (bandIndex !in 0 until bandCount) return
+
+        val baseLevels = if (currentState.equalizerConfig.bandLevelsMb.size == bandCount) {
+            currentState.equalizerConfig.bandLevelsMb
+        } else {
+            currentState.equalizerCapabilities.bands.map { it.levelMb }
+        }.toMutableList()
+        baseLevels[bandIndex] = levelMb
+
+        viewModelScope.launch {
+            settingsRepository.setEqualizerBandLevels(baseLevels)
+        }
+    }
+
+    fun setBassBoostStrength(strength: Int) {
+        viewModelScope.launch {
+            settingsRepository.setBassBoostStrength(strength)
         }
     }
 
