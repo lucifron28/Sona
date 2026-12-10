@@ -6,4 +6,6 @@ enum class LibraryFilter(
     ALL("All"),
     FAVORITES("Favorites"),
     RECENT("Recent"),
+    MOST_PLAYED("Most played"),
+    RECENTLY_ADDED("Recently added"),
 }

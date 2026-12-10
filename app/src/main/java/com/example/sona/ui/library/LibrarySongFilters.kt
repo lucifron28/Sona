@@ -11,6 +11,13 @@ fun filterSongsForLibrary(
     LibraryFilter.RECENT -> songs
         .filter { it.lastPlayedAt != null }
         .sortedByDescending { it.lastPlayedAt }
+    LibraryFilter.MOST_PLAYED -> songs
+        .filter { it.playCount > 0 }
+        .sortedWith(
+            compareByDescending<Song> { it.playCount }
+                .thenByDescending { it.lastPlayedAt ?: 0L },
+        )
+    LibraryFilter.RECENTLY_ADDED -> songs.sortedByDescending { it.dateAdded }
 }
 
 fun searchSongsForLibrary(

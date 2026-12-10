@@ -227,6 +227,7 @@ fun SonaApp(
                     onNameChange = playlistsViewModel::setNewPlaylistName,
                     onCreatePlaylist = playlistsViewModel::createPlaylist,
                     onSelectPlaylist = playlistsViewModel::selectPlaylist,
+                    onSelectSmartPlaylist = playlistsViewModel::selectSmartPlaylist,
                     onBackToPlaylists = playlistsViewModel::clearSelectedPlaylist,
                     onRenamePlaylist = playlistsViewModel::startRenamingPlaylist,
                     onRenameDraftChange = playlistsViewModel::updateRenameDraft,
@@ -242,6 +243,9 @@ fun SonaApp(
                         songs.firstOrNull()?.let { firstSong ->
                             appContainer.playerController.play(firstSong, songs)
                         }
+                    },
+                    onPlaySongInList = { song, queue ->
+                        appContainer.playerController.play(song, queue)
                     },
                 )
             }

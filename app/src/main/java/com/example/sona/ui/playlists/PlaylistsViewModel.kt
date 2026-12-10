@@ -8,6 +8,7 @@ import com.example.sona.data.repository.SongRepository
 import com.example.sona.domain.model.Playlist
 import com.example.sona.domain.model.Song
 import com.example.sona.playback.moveItem
+import com.example.sona.ui.library.filterSongsForLibrary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +25,7 @@ class PlaylistsViewModel(
     songRepository: SongRepository,
 ) : ViewModel() {
     private val selectedPlaylistId = MutableStateFlow<Long?>(null)
+    private val selectedSmartPlaylistKind = MutableStateFlow<SmartPlaylistKind?>(null)
     private val newPlaylistName = MutableStateFlow("")
     private val dialogState = MutableStateFlow(PlaylistDialogState())
 
@@ -37,11 +39,13 @@ class PlaylistsViewModel(
 
     private val editorControls = combine(
         selectedPlaylistId,
+        selectedSmartPlaylistKind,
         newPlaylistName,
         dialogState,
-    ) { selectedId, name, dialogs ->
+    ) { selectedId, smartKind, name, dialogs ->
         PlaylistEditorControls(
             selectedPlaylistId = selectedId,
+            selectedSmartPlaylistKind = smartKind,
             newPlaylistName = name,
             dialogs = dialogs,
         )
@@ -53,10 +57,21 @@ class PlaylistsViewModel(
         playlistSongs,
         editorControls,
     ) { playlists, songs, playlistSongs, controls ->
+        val smartPlaylists = SmartPlaylistKind.entries.map { kind ->
+            SmartPlaylist(
+                kind = kind,
+                songs = filterSongsForLibrary(songs, kind.filter),
+            )
+        }
+        val selectedSmartPlaylist = controls.selectedSmartPlaylistKind?.let { kind ->
+            smartPlaylists.firstOrNull { it.kind == kind }
+        }
         val selectedPlaylist = playlists.firstOrNull { it.id == controls.selectedPlaylistId }
         val playlistSongIds = playlistSongs.mapTo(mutableSetOf()) { it.id }
 
         PlaylistsUiState(
+            smartPlaylists = smartPlaylists,
+            selectedSmartPlaylist = selectedSmartPlaylist,
             playlists = playlists,
             selectedPlaylist = selectedPlaylist,
             playlistSongs = playlistSongs,
@@ -92,11 +107,18 @@ class PlaylistsViewModel(
     }
 
     fun selectPlaylist(playlist: Playlist) {
+        selectedSmartPlaylistKind.value = null
         selectedPlaylistId.value = playlist.id
+    }
+
+    fun selectSmartPlaylist(smartPlaylist: SmartPlaylist) {
+        selectedPlaylistId.value = null
+        selectedSmartPlaylistKind.value = smartPlaylist.kind
     }
 
     fun clearSelectedPlaylist() {
         selectedPlaylistId.value = null
+        selectedSmartPlaylistKind.value = null
     }
 
     fun startRenamingPlaylist(playlist: Playlist) {
@@ -188,6 +210,7 @@ private data class PlaylistDialogState(
 
 private data class PlaylistEditorControls(
     val selectedPlaylistId: Long?,
+    val selectedSmartPlaylistKind: SmartPlaylistKind?,
     val newPlaylistName: String,
     val dialogs: PlaylistDialogState,
 )

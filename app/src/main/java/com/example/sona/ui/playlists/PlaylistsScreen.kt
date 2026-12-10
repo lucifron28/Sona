@@ -55,6 +55,7 @@ fun PlaylistsScreen(
     onNameChange: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
     onSelectPlaylist: (Playlist) -> Unit,
+    onSelectSmartPlaylist: (SmartPlaylist) -> Unit,
     onBackToPlaylists: () -> Unit,
     onRenamePlaylist: (Playlist) -> Unit,
     onRenameDraftChange: (String) -> Unit,
@@ -67,32 +68,50 @@ fun PlaylistsScreen(
     onRemoveSong: (Song) -> Unit,
     onMoveSong: (Int, Int) -> Unit,
     onPlaySongs: (List<Song>) -> Unit,
+    onPlaySongInList: (Song, List<Song>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (uiState.selectedPlaylist != null) {
-        PlaylistDetail(
-            contentPadding = contentPadding,
-            uiState = uiState,
-            onBack = onBackToPlaylists,
-            onRenamePlaylist = { onRenamePlaylist(uiState.selectedPlaylist) },
-            onDeletePlaylist = { onRequestDeletePlaylist(uiState.selectedPlaylist) },
-            onAddSong = onAddSong,
-            onRemoveSong = onRemoveSong,
-            onMoveSong = onMoveSong,
-            onPlaySongs = onPlaySongs,
-            modifier = modifier,
-        )
-    } else {
-        PlaylistList(
-            contentPadding = contentPadding,
-            uiState = uiState,
-            onNameChange = onNameChange,
-            onCreatePlaylist = onCreatePlaylist,
-            onSelectPlaylist = onSelectPlaylist,
-            onRenamePlaylist = onRenamePlaylist,
-            onDeletePlaylist = onRequestDeletePlaylist,
-            modifier = modifier,
-        )
+    when {
+        uiState.selectedSmartPlaylist != null -> {
+            SmartPlaylistDetail(
+                contentPadding = contentPadding,
+                smartPlaylist = uiState.selectedSmartPlaylist,
+                onBack = onBackToPlaylists,
+                onPlayAll = { onPlaySongs(uiState.selectedSmartPlaylist.songs) },
+                onSongClick = { song ->
+                    onPlaySongInList(song, uiState.selectedSmartPlaylist.songs)
+                },
+                modifier = modifier,
+            )
+        }
+        uiState.selectedPlaylist != null -> {
+            PlaylistDetail(
+                contentPadding = contentPadding,
+                uiState = uiState,
+                onBack = onBackToPlaylists,
+                onRenamePlaylist = { onRenamePlaylist(uiState.selectedPlaylist) },
+                onDeletePlaylist = { onRequestDeletePlaylist(uiState.selectedPlaylist) },
+                onAddSong = onAddSong,
+                onRemoveSong = onRemoveSong,
+                onMoveSong = onMoveSong,
+                onPlaySongs = onPlaySongs,
+                modifier = modifier,
+            )
+        }
+        else -> {
+            PlaylistList(
+                contentPadding = contentPadding,
+                uiState = uiState,
+                onNameChange = onNameChange,
+                onCreatePlaylist = onCreatePlaylist,
+                onSelectPlaylist = onSelectPlaylist,
+                onSelectSmartPlaylist = onSelectSmartPlaylist,
+                onPlaySongs = onPlaySongs,
+                onRenamePlaylist = onRenamePlaylist,
+                onDeletePlaylist = onRequestDeletePlaylist,
+                modifier = modifier,
+            )
+        }
     }
 
     uiState.renamePlaylist?.let {
@@ -120,6 +139,8 @@ private fun PlaylistList(
     onNameChange: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
     onSelectPlaylist: (Playlist) -> Unit,
+    onSelectSmartPlaylist: (SmartPlaylist) -> Unit,
+    onPlaySongs: (List<Song>) -> Unit,
     onRenamePlaylist: (Playlist) -> Unit,
     onDeletePlaylist: (Playlist) -> Unit,
     modifier: Modifier = Modifier,
@@ -157,14 +178,70 @@ private fun PlaylistList(
             }
         }
 
-        if (uiState.playlists.isEmpty()) {
-            Text(
-                text = "Create a playlist to group songs from your library.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            LazyColumn(modifier = Modifier.weight(1f)) {
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            if (uiState.smartPlaylists.isNotEmpty()) {
+                item(key = "smart_header") {
+                    Text(
+                        text = "Smart playlists",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                    )
+                }
+                items(
+                    items = uiState.smartPlaylists,
+                    key = { smart -> "smart_${smart.kind.name}" },
+                ) { smartPlaylist ->
+                    val countLabel = if (smartPlaylist.songs.size == 1) {
+                        "1 song"
+                    } else {
+                        "${smartPlaylist.songs.size} songs"
+                    }
+                    ListItem(
+                        modifier = Modifier.clickable { onSelectSmartPlaylist(smartPlaylist) },
+                        headlineContent = {
+                            Text(
+                                text = smartPlaylist.kind.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = countLabel)
+                        },
+                        trailingContent = {
+                            IconButton(
+                                onClick = { onPlaySongs(smartPlaylist.songs) },
+                                enabled = smartPlaylist.songs.isNotEmpty(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = "Play ${smartPlaylist.kind.title}",
+                                )
+                            }
+                        },
+                    )
+                    HorizontalDivider()
+                }
+            }
+
+            item(key = "your_playlists_header") {
+                Text(
+                    text = "Your playlists",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                )
+            }
+
+            if (uiState.playlists.isEmpty()) {
+                item(key = "empty_playlists") {
+                    Text(
+                        text = "Create a playlist to group songs from your library.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            } else {
                 items(
                     items = uiState.playlists,
                     key = { playlist -> playlist.id },
@@ -225,6 +302,86 @@ private fun PlaylistList(
                                     )
                                 }
                             }
+                        },
+                    )
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartPlaylistDetail(
+    contentPadding: PaddingValues,
+    smartPlaylist: SmartPlaylist,
+    onBack: () -> Unit,
+    onPlayAll: () -> Unit,
+    onSongClick: (Song) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                )
+            }
+            Text(
+                text = smartPlaylist.kind.title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(
+                onClick = onPlayAll,
+                enabled = smartPlaylist.songs.isNotEmpty(),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = "Play ${smartPlaylist.kind.title}",
+                )
+            }
+        }
+
+        if (smartPlaylist.songs.isEmpty()) {
+            Text(
+                text = "No songs match this smart playlist yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(
+                    items = smartPlaylist.songs,
+                    key = { song -> song.id },
+                ) { song ->
+                    ListItem(
+                        modifier = Modifier.clickable { onSongClick(song) },
+                        headlineContent = {
+                            Text(
+                                text = song.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                text = song.artist,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         },
                     )
                     HorizontalDivider()

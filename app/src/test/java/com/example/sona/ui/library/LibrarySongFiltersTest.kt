@@ -42,6 +42,35 @@ class LibrarySongFiltersTest {
     }
 
     @Test
+    fun filterSongsForLibrary_returnsMostPlayedSortedByCountThenLastPlayed() {
+        val unplayed = song(id = 1L, title = "Unplayed", playCount = 0)
+        val playedTwiceOlder = song(id = 2L, title = "Twice Old", playCount = 2, lastPlayedAt = 10L)
+        val playedTwiceNewer = song(id = 3L, title = "Twice New", playCount = 2, lastPlayedAt = 30L)
+        val playedFive = song(id = 4L, title = "Top", playCount = 5, lastPlayedAt = 5L)
+
+        val filtered = filterSongsForLibrary(
+            songs = listOf(unplayed, playedTwiceOlder, playedTwiceNewer, playedFive),
+            filter = LibraryFilter.MOST_PLAYED,
+        )
+
+        assertEquals(listOf(playedFive, playedTwiceNewer, playedTwiceOlder), filtered)
+    }
+
+    @Test
+    fun filterSongsForLibrary_returnsRecentlyAddedNewestFirst() {
+        val oldest = song(id = 1L, title = "Oldest", dateAdded = 10L)
+        val newest = song(id = 2L, title = "Newest", dateAdded = 30L)
+        val middle = song(id = 3L, title = "Middle", dateAdded = 20L)
+
+        val filtered = filterSongsForLibrary(
+            songs = listOf(oldest, newest, middle),
+            filter = LibraryFilter.RECENTLY_ADDED,
+        )
+
+        assertEquals(listOf(newest, middle, oldest), filtered)
+    }
+
+    @Test
     fun searchSongsForLibrary_matchesTitleArtistAndAlbum() {
         val titleMatch = song(id = 1L, title = "Night Lights", artist = "A", album = "One")
         val artistMatch = song(id = 2L, title = "Two", artist = "Night Circuits", album = "Two")
@@ -98,6 +127,8 @@ class LibrarySongFiltersTest {
         title: String,
         artist: String = "Artist",
         album: String? = null,
+        dateAdded: Long = id,
+        playCount: Int = 0,
         isFavorite: Boolean = false,
         lastPlayedAt: Long? = null,
     ): Song = Song(
@@ -107,7 +138,8 @@ class LibrarySongFiltersTest {
         album = album,
         durationMs = 60_000L,
         uri = "file:///music/$id.mp3",
-        dateAdded = id,
+        dateAdded = dateAdded,
+        playCount = playCount,
         isFavorite = isFavorite,
         lastPlayedAt = lastPlayedAt,
     )

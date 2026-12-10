@@ -355,6 +355,12 @@ private fun LibraryEmptyState(
             actionLabel = "Show all songs"
             action = onShowAllSongs
         }
+        uiState.selectedFilter == LibraryFilter.MOST_PLAYED && uiState.songs.isEmpty() -> {
+            title = "No most played songs"
+            message = "Songs you play will rank here by play count."
+            actionLabel = "Show all songs"
+            action = onShowAllSongs
+        }
         else -> {
             title = "Nothing to show"
             message = "Try another library view or filter."
