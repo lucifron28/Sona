@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -53,6 +55,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -65,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +92,7 @@ import com.example.sona.playback.SUPPORTED_PLAYBACK_SPEEDS
 import com.example.sona.playback.formatPlaybackSpeed
 import com.example.sona.ui.components.SongArtwork
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun NowPlayingScreen(
@@ -107,6 +112,8 @@ fun NowPlayingScreen(
     onMoveQueueItem: (Int, Int) -> Unit,
     onRemoveQueueSong: (Song) -> Unit,
     onUndoQueueRemoval: (Song, Int) -> Unit,
+    onClearQueue: () -> Unit = {},
+    onSaveQueueAsPlaylist: (String, List<Song>) -> Unit = { _, _ -> },
     isFavorite: Boolean = false,
     onToggleFavorite: (Song) -> Unit = {},
     lyricsRepository: LyricsRepository? = null,
@@ -114,6 +121,9 @@ fun NowPlayingScreen(
 ) {
     val queueSnackbarHostState = remember { SnackbarHostState() }
     var pendingQueueRemoval by remember { mutableStateOf<QueueRemovalUndo?>(null) }
+    var showSaveQueueDialog by remember { mutableStateOf(false) }
+    var saveQueueName by remember { mutableStateOf("Queue") }
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(pendingQueueRemoval) {
         pendingQueueRemoval?.let { removal ->
@@ -253,6 +263,11 @@ fun NowPlayingScreen(
                 onQueueSongClick = onQueueSongClick,
                 onMoveQueueItem = onMoveQueueItem,
                 onRemoveQueueSong = removeQueueSongWithUndo,
+                onClearQueue = onClearQueue,
+                onSaveQueueClick = {
+                    saveQueueName = "Queue"
+                    showSaveQueueDialog = true
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -271,6 +286,44 @@ fun NowPlayingScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(12.dp),
+        )
+    }
+
+    if (showSaveQueueDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveQueueDialog = false },
+            title = { Text(text = "Save queue as playlist") },
+            text = {
+                OutlinedTextField(
+                    value = saveQueueName,
+                    onValueChange = { saveQueueName = it },
+                    label = { Text(text = "Playlist name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = saveQueueName.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onSaveQueueAsPlaylist(trimmed, playbackState.queue)
+                            showSaveQueueDialog = false
+                            coroutineScope.launch {
+                                queueSnackbarHostState.showSnackbar("Saved queue to \"$trimmed\"")
+                            }
+                        }
+                    },
+                    enabled = saveQueueName.isNotBlank(),
+                ) {
+                    Text(text = "Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveQueueDialog = false }) {
+                    Text(text = "Cancel")
+                }
+            },
         )
     }
 }
@@ -612,6 +665,8 @@ private fun ExpandableQueuePanel(
     onQueueSongClick: (Song) -> Unit,
     onMoveQueueItem: (Int, Int) -> Unit,
     onRemoveQueueSong: (Song) -> Unit,
+    onClearQueue: () -> Unit,
+    onSaveQueueClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (queue.isEmpty()) return
@@ -662,6 +717,18 @@ private fun ExpandableQueuePanel(
                     Text(
                         text = queueSummary(queueIndex = queueIndex, queueSize = queue.size),
                         style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                IconButton(onClick = onSaveQueueClick) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        contentDescription = "Save queue as playlist",
+                    )
+                }
+                IconButton(onClick = onClearQueue) {
+                    Icon(
+                        imageVector = Icons.Filled.ClearAll,
+                        contentDescription = "Clear queue",
                     )
                 }
                 Icon(

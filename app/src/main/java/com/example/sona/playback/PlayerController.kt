@@ -342,6 +342,16 @@ class PlayerController(context: Context) {
         }
     }
 
+    fun clearQueue() {
+        queue = emptyList()
+        sleepTimerTracker.cancel()
+        withController { controller ->
+            controller.clearMediaItems()
+            controller.stop()
+            syncState()
+        }
+    }
+
     fun stop() {
         withController { controller ->
             controller.stop()

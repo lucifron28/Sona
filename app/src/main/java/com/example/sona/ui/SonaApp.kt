@@ -336,6 +336,15 @@ fun SonaApp(
                 onMoveQueueItem = appContainer.playerController::moveQueueItem,
                 onRemoveQueueSong = appContainer.playerController::removeQueueItem,
                 onUndoQueueRemoval = appContainer.playerController::restoreQueueItem,
+                onClearQueue = appContainer.playerController::clearQueue,
+                onSaveQueueAsPlaylist = { playlistName, songs ->
+                    coroutineScope.launch {
+                        val playlistId = appContainer.playlistRepository.createPlaylist(playlistName)
+                        songs.forEach { song ->
+                            appContainer.playlistRepository.addSongToPlaylist(playlistId, song.id)
+                        }
+                    }
+                },
                 isFavorite = isCurrentSongFavorite,
                 onToggleFavorite = { song ->
                     coroutineScope.launch {
