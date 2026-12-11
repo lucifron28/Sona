@@ -128,6 +128,25 @@ class PlayerController(context: Context) {
         }
     }
 
+    fun playShuffled(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        val shuffled = songs.shuffled()
+        this.queue = shuffled
+        _playbackState.update { it.copy(errorMessage = null) }
+
+        withController { controller ->
+            controller.shuffleModeEnabled = true
+            controller.setMediaItems(
+                shuffled.map { it.toMediaItem() },
+                0,
+                C.TIME_UNSET,
+            )
+            controller.prepare()
+            controller.play()
+            syncState()
+        }
+    }
+
     fun playPause() {
         withController { controller ->
             if (controller.mediaItemCount == 0) return@withController

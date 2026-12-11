@@ -206,6 +206,7 @@ fun SonaApp(
                     onSongClick = { song, queue ->
                         appContainer.playerController.play(song, queue)
                     },
+                    onShuffleSongs = appContainer.playerController::playShuffled,
                     onViewSelected = libraryViewModel::setView,
                     onFilterSelected = libraryViewModel::setFilter,
                     onSortOrderSelected = libraryViewModel::setSortOrder,

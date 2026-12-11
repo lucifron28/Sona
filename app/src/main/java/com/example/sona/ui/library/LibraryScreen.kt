@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -77,6 +78,7 @@ fun LibraryScreen(
     onScanDeviceMusic: () -> Unit,
     onScanPermissionDenied: () -> Unit,
     onSongClick: (Song, List<Song>) -> Unit,
+    onShuffleSongs: (List<Song>) -> Unit,
     onViewSelected: (LibraryView) -> Unit,
     onFilterSelected: (LibraryFilter) -> Unit,
     onSortOrderSelected: (LibrarySortOrder) -> Unit,
@@ -179,6 +181,7 @@ fun LibraryScreen(
                 LibraryGroupDetail(
                     selectedGroup = selectedGroup,
                     onBack = onBackFromGroup,
+                    onShuffleSongs = onShuffleSongs,
                     onSongClick = onSongClick,
                     onSongLongClick = onSongLongClick,
                     onFavoriteClick = onFavoriteClick,
@@ -201,6 +204,7 @@ fun LibraryScreen(
             else -> {
                 LibraryContent(
                     uiState = uiState,
+                    onShuffleSongs = onShuffleSongs,
                     onSongClick = onSongClick,
                     onGroupClick = onGroupClick,
                     onSongLongClick = onSongLongClick,
@@ -510,6 +514,7 @@ private fun LibraryEmptyState(
 @Composable
 private fun LibraryContent(
     uiState: LibraryUiState,
+    onShuffleSongs: (List<Song>) -> Unit,
     onSongClick: (Song, List<Song>) -> Unit,
     onGroupClick: (LibraryView, LibraryGroup) -> Unit,
     onSongLongClick: (Song) -> Unit,
@@ -522,6 +527,38 @@ private fun LibraryContent(
     ) {
         when (uiState.selectedView) {
             LibraryView.SONGS -> {
+                if (uiState.songs.isNotEmpty()) {
+                    item(key = "shuffle_all_header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val countText = if (uiState.songs.size == 1) {
+                                "1 song"
+                            } else {
+                                "${uiState.songs.size} songs"
+                            }
+                            Text(
+                                text = countText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = { onShuffleSongs(uiState.songs) }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Shuffle,
+                                    contentDescription = null,
+                                )
+                                Text(
+                                    text = "Shuffle all",
+                                    modifier = Modifier.padding(start = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 items(
                     items = uiState.songs,
                     key = { song -> song.id },
@@ -567,6 +604,7 @@ private fun LibraryContent(
 private fun LibraryGroupDetail(
     selectedGroup: SelectedLibraryGroup,
     onBack: () -> Unit,
+    onShuffleSongs: (List<Song>) -> Unit,
     onSongClick: (Song, List<Song>) -> Unit,
     onSongLongClick: (Song) -> Unit,
     onFavoriteClick: (Song) -> Unit,
@@ -579,7 +617,7 @@ private fun LibraryGroupDetail(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -601,6 +639,15 @@ private fun LibraryGroupDetail(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(
+                onClick = { onShuffleSongs(songs) },
+                enabled = songs.isNotEmpty(),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Shuffle,
+                    contentDescription = "Shuffle ${group.name}",
                 )
             }
         }
