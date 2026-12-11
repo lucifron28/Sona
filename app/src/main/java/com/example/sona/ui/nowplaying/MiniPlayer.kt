@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
+import com.example.sona.playback.PlaybackRepeatMode
 import com.example.sona.playback.PlaybackState
 import com.example.sona.ui.components.SongArtwork
 
@@ -30,6 +32,7 @@ fun MiniPlayer(
     playbackState: PlaybackState,
     onExpand: () -> Unit,
     onPlayPause: () -> Unit,
+    onSkipNext: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val currentSong = playbackState.currentSong ?: return
@@ -88,6 +91,16 @@ fun MiniPlayer(
                             Icons.Filled.PlayArrow
                         },
                         contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
+                    )
+                }
+                IconButton(
+                    onClick = onSkipNext,
+                    enabled = playbackState.queueSize > 1 ||
+                        playbackState.repeatMode != PlaybackRepeatMode.OFF,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SkipNext,
+                        contentDescription = "Next track",
                     )
                 }
             }

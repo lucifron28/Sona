@@ -143,6 +143,7 @@ fun SonaApp(
                     playbackState = playbackState,
                     onExpand = { showNowPlayingSheet = true },
                     onPlayPause = appContainer.playerController::playPause,
+                    onSkipNext = appContainer.playerController::skipNext,
                 )
                 NavigationBar {
                     sonaDestinations.forEach { destination ->
