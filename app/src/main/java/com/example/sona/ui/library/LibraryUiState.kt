@@ -9,6 +9,7 @@ data class LibraryUiState(
     val albumGroups: List<LibraryGroup> = emptyList(),
     val librarySongCount: Int = 0,
     val selectedFilter: LibraryFilter = LibraryFilter.ALL,
+    val selectedSortOrder: LibrarySortOrder = LibrarySortOrder.DATE_ADDED,
     val selectedView: LibraryView = LibraryView.SONGS,
     val searchQuery: String = "",
     val isImporting: Boolean = false,

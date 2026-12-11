@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -36,6 +37,8 @@ import com.example.sona.storage.deviceAudioPermission
 import com.example.sona.storage.hasDeviceAudioPermission
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +54,10 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,6 +79,7 @@ fun LibraryScreen(
     onSongClick: (Song, List<Song>) -> Unit,
     onViewSelected: (LibraryView) -> Unit,
     onFilterSelected: (LibraryFilter) -> Unit,
+    onSortOrderSelected: (LibrarySortOrder) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onGroupClick: (LibraryView, LibraryGroup) -> Unit,
     onBackFromGroup: () -> Unit,
@@ -137,7 +145,12 @@ fun LibraryScreen(
         )
         LibraryFilters(
             selectedFilter = uiState.selectedFilter,
+            selectedSortOrder = uiState.selectedSortOrder,
+            showSortPicker = uiState.selectedView == LibraryView.SONGS &&
+                (uiState.selectedFilter == LibraryFilter.ALL ||
+                    uiState.selectedFilter == LibraryFilter.FAVORITES),
             onFilterSelected = onFilterSelected,
+            onSortOrderSelected = onSortOrderSelected,
         )
 
         if (uiState.isImporting) {
@@ -319,16 +332,51 @@ private fun LibrarySearchField(
 @Composable
 private fun LibraryFilters(
     selectedFilter: LibraryFilter,
+    selectedSortOrder: LibrarySortOrder,
+    showSortPicker: Boolean,
     onFilterSelected: (LibraryFilter) -> Unit,
+    onSortOrderSelected: (LibrarySortOrder) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (showSortPicker) {
+            Box {
+                FilterChip(
+                    selected = selectedSortOrder != LibrarySortOrder.DATE_ADDED,
+                    onClick = { sortMenuExpanded = true },
+                    label = { Text(text = "Sort: ${selectedSortOrder.label}") },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowDropDown,
+                            contentDescription = "Choose sort order",
+                        )
+                    },
+                )
+                DropdownMenu(
+                    expanded = sortMenuExpanded,
+                    onDismissRequest = { sortMenuExpanded = false },
+                ) {
+                    LibrarySortOrder.entries.forEach { order ->
+                        DropdownMenuItem(
+                            text = { Text(text = order.label) },
+                            onClick = {
+                                sortMenuExpanded = false
+                                onSortOrderSelected(order)
+                            },
+                        )
+                    }
+                }
+            }
+        }
         LibraryFilter.entries.forEach { filter ->
             FilterChip(
                 selected = filter == selectedFilter,

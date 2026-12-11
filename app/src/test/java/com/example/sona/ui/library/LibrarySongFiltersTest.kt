@@ -71,6 +71,41 @@ class LibrarySongFiltersTest {
     }
 
     @Test
+    fun sortSongsForLibrary_ordersSongsBySelectedSortOrder() {
+        val alpha = song(
+            id = 1L,
+            title = "Alpha",
+            artist = "Zed",
+            durationMs = 120_000L,
+            dateAdded = 10L,
+            playCount = 1,
+        )
+        val beta = song(
+            id = 2L,
+            title = "beta",
+            artist = "Amy",
+            durationMs = 240_000L,
+            dateAdded = 30L,
+            playCount = 5,
+        )
+        val gamma = song(
+            id = 3L,
+            title = "Gamma",
+            artist = "Mid",
+            durationMs = 180_000L,
+            dateAdded = 20L,
+            playCount = 3,
+        )
+        val songs = listOf(alpha, beta, gamma)
+
+        assertEquals(listOf(beta, gamma, alpha), sortSongsForLibrary(songs, LibrarySortOrder.DATE_ADDED))
+        assertEquals(listOf(alpha, beta, gamma), sortSongsForLibrary(songs, LibrarySortOrder.TITLE))
+        assertEquals(listOf(beta, gamma, alpha), sortSongsForLibrary(songs, LibrarySortOrder.ARTIST))
+        assertEquals(listOf(beta, gamma, alpha), sortSongsForLibrary(songs, LibrarySortOrder.DURATION))
+        assertEquals(listOf(beta, gamma, alpha), sortSongsForLibrary(songs, LibrarySortOrder.MOST_PLAYED))
+    }
+
+    @Test
     fun searchSongsForLibrary_matchesTitleArtistAndAlbum() {
         val titleMatch = song(id = 1L, title = "Night Lights", artist = "A", album = "One")
         val artistMatch = song(id = 2L, title = "Two", artist = "Night Circuits", album = "Two")
@@ -127,6 +162,7 @@ class LibrarySongFiltersTest {
         title: String,
         artist: String = "Artist",
         album: String? = null,
+        durationMs: Long = 60_000L,
         dateAdded: Long = id,
         playCount: Int = 0,
         isFavorite: Boolean = false,
@@ -136,7 +172,7 @@ class LibrarySongFiltersTest {
         title = title,
         artist = artist,
         album = album,
-        durationMs = 60_000L,
+        durationMs = durationMs,
         uri = "file:///music/$id.mp3",
         dateAdded = dateAdded,
         playCount = playCount,

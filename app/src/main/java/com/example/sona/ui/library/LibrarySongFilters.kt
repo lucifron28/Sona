@@ -20,6 +20,29 @@ fun filterSongsForLibrary(
     LibraryFilter.RECENTLY_ADDED -> songs.sortedByDescending { it.dateAdded }
 }
 
+fun sortSongsForLibrary(
+    songs: List<Song>,
+    sortOrder: LibrarySortOrder,
+): List<Song> = when (sortOrder) {
+    LibrarySortOrder.DATE_ADDED -> songs.sortedWith(
+        compareByDescending<Song> { it.dateAdded }.thenBy { it.title.lowercase() },
+    )
+    LibrarySortOrder.TITLE -> songs.sortedWith(
+        compareBy<Song> { it.title.lowercase() }.thenBy { it.artist.lowercase() },
+    )
+    LibrarySortOrder.ARTIST -> songs.sortedWith(
+        compareBy<Song> { it.artist.lowercase() }.thenBy { it.title.lowercase() },
+    )
+    LibrarySortOrder.DURATION -> songs.sortedWith(
+        compareByDescending<Song> { it.durationMs }.thenBy { it.title.lowercase() },
+    )
+    LibrarySortOrder.MOST_PLAYED -> songs.sortedWith(
+        compareByDescending<Song> { it.playCount }
+            .thenByDescending { it.lastPlayedAt ?: 0L }
+            .thenBy { it.title.lowercase() },
+    )
+}
+
 fun searchSongsForLibrary(
     songs: List<Song>,
     query: String,

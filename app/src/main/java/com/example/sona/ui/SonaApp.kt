@@ -208,6 +208,7 @@ fun SonaApp(
                     },
                     onViewSelected = libraryViewModel::setView,
                     onFilterSelected = libraryViewModel::setFilter,
+                    onSortOrderSelected = libraryViewModel::setSortOrder,
                     onSearchQueryChange = libraryViewModel::setSearchQuery,
                     onGroupClick = libraryViewModel::selectGroup,
                     onBackFromGroup = libraryViewModel::clearSelectedGroup,

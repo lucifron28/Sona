@@ -29,21 +29,28 @@ class LibraryViewModel(
 ) : ViewModel() {
     private val importState = MutableStateFlow(ImportState())
     private val selectedFilter = MutableStateFlow(LibraryFilter.ALL)
+    private val selectedSortOrder = MutableStateFlow(LibrarySortOrder.DATE_ADDED)
     private val selectedView = MutableStateFlow(LibraryView.SONGS)
     private val searchQuery = MutableStateFlow("")
     private val editFormState = MutableStateFlow<EditFormState?>(null)
     private val trackActionsSong = MutableStateFlow<Song?>(null)
     private val deleteConfirmationSong = MutableStateFlow<Song?>(null)
     private val selectedGroupKey = MutableStateFlow<LibraryGroupKey?>(null)
-    private val libraryControls = combine(
+    private val filterAndSort = combine(
         selectedFilter,
+        selectedSortOrder,
+        ::Pair,
+    )
+    private val libraryControls = combine(
+        filterAndSort,
         selectedView,
         searchQuery,
         editFormState,
         selectedGroupKey,
-    ) { filter, view, query, editForm, groupKey ->
+    ) { (filter, sortOrder), view, query, editForm, groupKey ->
         LibraryControlState(
             filter = filter,
+            sortOrder = sortOrder,
             view = view,
             query = query,
             editForm = editForm,
@@ -62,13 +69,19 @@ class LibraryViewModel(
 
     private val libraryContent = combine(
         songRepository.songs,
-        selectedFilter,
+        filterAndSort,
         selectedView,
         searchQuery,
         selectedGroupKey,
-    ) { songs, filter, view, query, groupKey ->
+    ) { songs, (filter, sortOrder), view, query, groupKey ->
+        val filteredBase = filterSongsForLibrary(songs, filter)
+        val sortedSongs = if (filter == LibraryFilter.ALL || filter == LibraryFilter.FAVORITES) {
+            sortSongsForLibrary(filteredBase, sortOrder)
+        } else {
+            filteredBase
+        }
         val filteredSongs = searchSongsForLibrary(
-            songs = filterSongsForLibrary(songs, filter),
+            songs = sortedSongs,
             query = query,
         )
         val artistGroups = if (view == LibraryView.ARTISTS) {
@@ -122,6 +135,7 @@ class LibraryViewModel(
             albumGroups = content.albumGroups,
             librarySongCount = songs.size,
             selectedFilter = controls.filter,
+            selectedSortOrder = controls.sortOrder,
             selectedView = controls.view,
             searchQuery = controls.query,
             isImporting = importState.isImporting,
@@ -215,6 +229,10 @@ class LibraryViewModel(
     fun setFilter(filter: LibraryFilter) {
         selectedFilter.value = filter
         selectedGroupKey.value = null
+    }
+
+    fun setSortOrder(sortOrder: LibrarySortOrder) {
+        selectedSortOrder.value = sortOrder
     }
 
     fun setView(view: LibraryView) {
@@ -348,6 +366,7 @@ private data class ImportState(
 
 private data class LibraryControlState(
     val filter: LibraryFilter,
+    val sortOrder: LibrarySortOrder,
     val view: LibraryView,
     val query: String,
     val editForm: EditFormState?,
