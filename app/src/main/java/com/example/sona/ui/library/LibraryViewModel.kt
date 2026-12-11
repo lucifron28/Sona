@@ -251,6 +251,7 @@ class LibraryViewModel(
             song = song,
             title = song.title,
             artist = song.artist,
+            album = song.album.orEmpty(),
         )
     }
 
@@ -263,6 +264,12 @@ class LibraryViewModel(
     fun updateEditArtist(artist: String) {
         editFormState.update { editForm ->
             editForm?.copy(artist = artist)
+        }
+    }
+
+    fun updateEditAlbum(album: String) {
+        editFormState.update { editForm ->
+            editForm?.copy(album = album)
         }
     }
 
@@ -318,12 +325,14 @@ class LibraryViewModel(
         val title = editForm.title.trim()
         val artist = editForm.artist.trim()
         if (title.isBlank() || artist.isBlank()) return
+        val album = editForm.album.trim().ifBlank { null }
 
         viewModelScope.launch {
             songRepository.updateSong(
                 editForm.song.copy(
                     title = title,
                     artist = artist,
+                    album = album,
                 ),
             )
             editFormState.value = null
@@ -367,6 +376,7 @@ private data class EditFormState(
     val song: Song,
     val title: String,
     val artist: String,
+    val album: String = "",
 ) {
     fun toTrackEditState(songs: List<Song>): TrackEditState {
         val artistQuery = artist.trim()
@@ -387,6 +397,7 @@ private data class EditFormState(
             song = song,
             title = title,
             artist = artist,
+            album = album,
             artistSuggestions = suggestions,
         )
     }

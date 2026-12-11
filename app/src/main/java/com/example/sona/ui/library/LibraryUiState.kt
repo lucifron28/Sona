@@ -36,6 +36,7 @@ data class TrackEditState(
     val song: Song,
     val title: String,
     val artist: String,
+    val album: String = "",
     val artistSuggestions: List<String>,
 )
 

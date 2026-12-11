@@ -87,6 +87,7 @@ fun LibraryScreen(
     onDismissDelete: () -> Unit,
     onEditTitleChange: (String) -> Unit,
     onEditArtistChange: (String) -> Unit,
+    onEditAlbumChange: (String) -> Unit,
     onSaveEdit: () -> Unit,
     onDismissEdit: () -> Unit,
     onClearStatusMessage: () -> Unit,
@@ -202,6 +203,7 @@ fun LibraryScreen(
             editState = editState,
             onTitleChange = onEditTitleChange,
             onArtistChange = onEditArtistChange,
+            onAlbumChange = onEditAlbumChange,
             onSave = onSaveEdit,
             onDismiss = onDismissEdit,
         )
@@ -865,6 +867,7 @@ private fun TrackEditDialog(
     editState: TrackEditState,
     onTitleChange: (String) -> Unit,
     onArtistChange: (String) -> Unit,
+    onAlbumChange: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -884,6 +887,14 @@ private fun TrackEditDialog(
                     value = editState.artist,
                     onValueChange = onArtistChange,
                     label = { Text(text = "Artist") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = editState.album,
+                    onValueChange = onAlbumChange,
+                    label = { Text(text = "Album") },
+                    placeholder = { Text(text = "Optional") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

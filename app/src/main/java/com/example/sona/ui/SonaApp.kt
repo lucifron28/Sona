@@ -223,6 +223,7 @@ fun SonaApp(
                     onDismissDelete = libraryViewModel::dismissDeleteConfirmation,
                     onEditTitleChange = libraryViewModel::updateEditTitle,
                     onEditArtistChange = libraryViewModel::updateEditArtist,
+                    onEditAlbumChange = libraryViewModel::updateEditAlbum,
                     onSaveEdit = libraryViewModel::saveEditedTrack,
                     onDismissEdit = libraryViewModel::dismissEditor,
                     onClearStatusMessage = libraryViewModel::clearStatusMessage,
