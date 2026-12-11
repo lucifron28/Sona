@@ -13,4 +13,6 @@ data class SettingsUiState(
     val downloaderMessage: String? = null,
     val isProcessingBackup: Boolean = false,
     val backupMessage: String? = null,
+    val songCount: Int = 0,
+    val playlistCount: Int = 0,
 )

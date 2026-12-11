@@ -25,8 +25,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.sona.data.settings.ThemePreference
@@ -47,6 +49,12 @@ fun SettingsScreen(
     onShowOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val versionName = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "0.3.0"
+    }
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -173,6 +181,28 @@ fun SettingsScreen(
         OutlinedButton(onClick = onShowOnboarding) {
             Text(text = "Show welcome guide")
         }
+
+        Text(
+            text = "About",
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "Sona v$versionName",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        val songLabel = if (uiState.songCount == 1) "1 song" else "${uiState.songCount} songs"
+        val playlistLabel = if (uiState.playlistCount == 1) {
+            "1 playlist"
+        } else {
+            "${uiState.playlistCount} playlists"
+        }
+        Text(
+            text = "$songLabel · $playlistLabel",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

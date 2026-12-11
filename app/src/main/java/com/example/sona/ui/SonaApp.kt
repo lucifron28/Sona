@@ -109,9 +109,11 @@ fun SonaApp(
     }
     val settingsViewModelFactory = remember(appContainer) {
         SettingsViewModelFactory(
-            appContainer.settingsRepository,
-            appContainer.urlImportManager,
-            appContainer.libraryBackupManager,
+            settingsRepository = appContainer.settingsRepository,
+            urlImportManager = appContainer.urlImportManager,
+            libraryBackupManager = appContainer.libraryBackupManager,
+            songRepository = appContainer.songRepository,
+            playlistRepository = appContainer.playlistRepository,
         )
     }
     val playlistsViewModelFactory = remember(appContainer) {

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.sona.data.backup.LibraryBackupManager
+import com.example.sona.data.repository.PlaylistRepository
+import com.example.sona.data.repository.SongRepository
 import com.example.sona.data.settings.SettingsRepository
 import com.example.sona.data.settings.ThemePreference
 import com.example.sona.downloader.UrlImportManager
@@ -13,6 +15,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -21,16 +25,28 @@ class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val urlImportManager: UrlImportManager,
     private val libraryBackupManager: LibraryBackupManager? = null,
+    songRepository: SongRepository? = null,
+    playlistRepository: PlaylistRepository? = null,
 ) : ViewModel() {
     private val actionStatusState = MutableStateFlow(SettingsActionState())
+    private val libraryCounts = combine(
+        songRepository?.songs?.map { it.size } ?: flowOf(0),
+        playlistRepository?.playlists?.map { it.size } ?: flowOf(0),
+        ::Pair,
+    )
+    private val statusAndCounts = combine(
+        actionStatusState,
+        libraryCounts,
+        ::Pair,
+    )
 
     val uiState = combine(
         settingsRepository.themePreference,
         settingsRepository.crossfadeSeconds,
         settingsRepository.equalizerConfig,
         EqualizerCapabilityRegistry.capabilities,
-        actionStatusState,
-    ) { themePreference, crossfadeSeconds, equalizerConfig, capabilities, actionState ->
+        statusAndCounts,
+    ) { themePreference, crossfadeSeconds, equalizerConfig, capabilities, (actionState, counts) ->
         SettingsUiState(
             selectedTheme = themePreference,
             crossfadeSeconds = crossfadeSeconds,
@@ -40,6 +56,8 @@ class SettingsViewModel(
             downloaderMessage = actionState.downloaderMessage,
             isProcessingBackup = actionState.isProcessingBackup,
             backupMessage = actionState.backupMessage,
+            songCount = counts.first,
+            playlistCount = counts.second,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -172,11 +190,19 @@ class SettingsViewModelFactory(
     private val settingsRepository: SettingsRepository,
     private val urlImportManager: UrlImportManager,
     private val libraryBackupManager: LibraryBackupManager? = null,
+    private val songRepository: SongRepository? = null,
+    private val playlistRepository: PlaylistRepository? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
-            return SettingsViewModel(settingsRepository, urlImportManager, libraryBackupManager) as T
+            return SettingsViewModel(
+                settingsRepository = settingsRepository,
+                urlImportManager = urlImportManager,
+                libraryBackupManager = libraryBackupManager,
+                songRepository = songRepository,
+                playlistRepository = playlistRepository,
+            ) as T
         }
         error("Unknown ViewModel class ${modelClass.name}")
     }
