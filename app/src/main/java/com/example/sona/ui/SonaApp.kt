@@ -72,6 +72,11 @@ fun SonaApp(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val playbackState by appContainer.playerController.playbackState.collectAsStateWithLifecycle()
+    val allSongs by appContainer.songRepository.songs
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val isCurrentSongFavorite = playbackState.currentSong?.let { current ->
+        allSongs.firstOrNull { it.id == current.id }?.isFavorite ?: current.isFavorite
+    } ?: false
     val onboardingCompleted by appContainer.settingsRepository.onboardingCompleted
         .collectAsStateWithLifecycle(initialValue = null)
     val coroutineScope = rememberCoroutineScope()
@@ -328,6 +333,12 @@ fun SonaApp(
                 onMoveQueueItem = appContainer.playerController::moveQueueItem,
                 onRemoveQueueSong = appContainer.playerController::removeQueueItem,
                 onUndoQueueRemoval = appContainer.playerController::restoreQueueItem,
+                isFavorite = isCurrentSongFavorite,
+                onToggleFavorite = { song ->
+                    coroutineScope.launch {
+                        appContainer.songRepository.setFavorite(song.id, !isCurrentSongFavorite)
+                    }
+                },
                 lyricsRepository = appContainer.lyricsRepository,
             )
         }

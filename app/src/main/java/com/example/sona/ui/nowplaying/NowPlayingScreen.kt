@@ -29,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -105,6 +107,8 @@ fun NowPlayingScreen(
     onMoveQueueItem: (Int, Int) -> Unit,
     onRemoveQueueSong: (Song) -> Unit,
     onUndoQueueRemoval: (Song, Int) -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (Song) -> Unit = {},
     lyricsRepository: LyricsRepository? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -217,6 +221,8 @@ fun NowPlayingScreen(
                 playbackSpeed = playbackState.playbackSpeed,
                 sleepTimerRemainingMs = playbackState.sleepTimerRemainingMs,
                 sleepAfterCurrentTrack = playbackState.sleepAfterCurrentTrack,
+                isFavorite = isFavorite,
+                onToggleFavorite = { onToggleFavorite(currentSong) },
                 onToggleShuffle = onToggleShuffle,
                 onCycleRepeatMode = onCycleRepeatMode,
                 onSetPlaybackSpeed = onSetPlaybackSpeed,
@@ -358,6 +364,8 @@ private fun PlaybackModeControls(
     playbackSpeed: Float,
     sleepTimerRemainingMs: Long?,
     sleepAfterCurrentTrack: Boolean,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeatMode: () -> Unit,
     onSetPlaybackSpeed: (Float) -> Unit,
@@ -446,6 +454,25 @@ private fun PlaybackModeControls(
                     imageVector = Icons.Filled.Bedtime,
                     contentDescription = "Sleep timer",
                     tint = if (sleepTimerActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    imageVector = if (isFavorite) {
+                        Icons.Filled.Favorite
+                    } else {
+                        Icons.Filled.FavoriteBorder
+                    },
+                    contentDescription = if (isFavorite) {
+                        "Remove favorite"
+                    } else {
+                        "Add favorite"
+                    },
+                    tint = if (isFavorite) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
