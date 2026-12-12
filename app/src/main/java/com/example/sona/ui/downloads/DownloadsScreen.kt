@@ -69,6 +69,7 @@ fun DownloadsScreen(
     onRemoveHistory: (Long) -> Unit,
     onSnackbarShown: () -> Unit,
     modifier: Modifier = Modifier,
+    onClearFinishedHistory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -127,10 +128,22 @@ fun DownloadsScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "Downloads",
-                style = MaterialTheme.typography.titleLarge,
-            )
+            val hasFinishedHistory = uiState.downloads.any { !it.status.inProgress }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Downloads",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (hasFinishedHistory) {
+                    TextButton(onClick = onClearFinishedHistory) {
+                        Text(text = "Clear history")
+                    }
+                }
+            }
             OutlinedTextField(
                 value = uiState.url,
                 onValueChange = onUrlChange,

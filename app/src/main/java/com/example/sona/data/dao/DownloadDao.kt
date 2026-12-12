@@ -135,4 +135,7 @@ interface DownloadDao {
         """,
     )
     suspend fun deleteTerminalDownload(id: Long): Int
+
+    @Query("DELETE FROM download_items WHERE status IN ('COMPLETED', 'FAILED', 'CANCELLED')")
+    suspend fun deleteAllTerminalDownloads(): Int
 }

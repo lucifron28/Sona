@@ -115,4 +115,7 @@ class DownloadRepository(
 
     suspend fun removeHistory(id: Long): Boolean =
         downloadDao.deleteTerminalDownload(id) > 0
+
+    suspend fun clearFinishedHistory(): Int =
+        downloadDao.deleteAllTerminalDownloads()
 }

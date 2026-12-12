@@ -123,6 +123,26 @@ class DownloadsViewModel(
         }
     }
 
+    fun clearFinishedHistory() {
+        viewModelScope.launch {
+            runCatching {
+                urlImportManager.clearFinishedHistory()
+            }.onSuccess { clearedCount ->
+                formState.value = formState.value.copy(
+                    message = when (clearedCount) {
+                        0 -> "No finished imports to clear."
+                        1 -> "Cleared 1 finished import."
+                        else -> "Cleared $clearedCount finished imports."
+                    },
+                )
+            }.onFailure { error ->
+                formState.value = formState.value.copy(
+                    message = error.message ?: "Unable to clear finished imports.",
+                )
+            }
+        }
+    }
+
     fun playDownload(id: Long) {
         viewModelScope.launch {
             val download = downloadRepository.getDownload(id)

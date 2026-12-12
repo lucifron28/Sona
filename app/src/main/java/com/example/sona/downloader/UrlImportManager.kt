@@ -68,6 +68,9 @@ class UrlImportManager(
     suspend fun removeHistory(id: Long): Boolean =
         downloadRepository.removeHistory(id)
 
+    suspend fun clearFinishedHistory(): Int =
+        downloadRepository.clearFinishedHistory()
+
     suspend fun updateDownloader(): String = DownloaderUpdater.update(
         context = applicationContext,
         reason = "manual update",

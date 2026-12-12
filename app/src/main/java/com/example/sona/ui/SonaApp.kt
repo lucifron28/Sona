@@ -277,6 +277,7 @@ fun SonaApp(
                     onRetryDownload = downloadsViewModel::retryDownload,
                     onPlayDownload = downloadsViewModel::playDownload,
                     onRemoveHistory = downloadsViewModel::removeHistory,
+                    onClearFinishedHistory = downloadsViewModel::clearFinishedHistory,
                     onSnackbarShown = downloadsViewModel::consumeSnackbar,
                 )
             }
