@@ -17,12 +17,13 @@ import com.example.sona.ui.theme.SonaTheme
 
 class MainActivity : ComponentActivity() {
     private var sharedUrl by mutableStateOf<String?>(null)
+    private var openedAudioUri by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        sharedUrl = intent.sharedUrl()
+        handleIntent(intent)
         val appContainer = (application as SonaApplication).appContainer
         setContent {
             val themePreference by appContainer.settingsRepository.themePreference
@@ -33,6 +34,8 @@ class MainActivity : ComponentActivity() {
                     appContainer = appContainer,
                     sharedUrl = sharedUrl,
                     onSharedUrlConsumed = { sharedUrl = null },
+                    openedAudioUri = openedAudioUri,
+                    onOpenedAudioConsumed = { openedAudioUri = null },
                 )
             }
         }
@@ -41,21 +44,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        sharedUrl = intent.sharedUrl()
+        handleIntent(intent)
     }
 
-    private fun Intent.sharedUrl(): String? {
-        if (action != Intent.ACTION_SEND) return null
-        val sharedText = getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
-        val candidate = SHARED_URL_REGEX.find(sharedText)
-            ?.value
-            ?.trimEnd('.', ',', ')', ']')
-            ?: return null
-        val scheme = Uri.parse(candidate).scheme?.lowercase()
-        return candidate.takeIf { scheme == "http" || scheme == "https" }
-    }
-
-    private companion object {
-        val SHARED_URL_REGEX = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+    private fun handleIntent(intent: Intent?) {
+        sharedUrl = intent?.parseSharedUrl()
+        openedAudioUri = intent?.parseOpenedAudioUri()
     }
 }

@@ -1,5 +1,6 @@
 package com.example.sona.ui
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -35,6 +36,7 @@ import com.example.sona.R
 import com.example.sona.storage.deviceAudioPermission
 import com.example.sona.storage.hasDeviceAudioPermission
 import com.example.sona.ui.onboarding.OnboardingDialog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -66,6 +68,8 @@ fun SonaApp(
     appContainer: AppContainer,
     sharedUrl: String? = null,
     onSharedUrlConsumed: () -> Unit = {},
+    openedAudioUri: Uri? = null,
+    onOpenedAudioConsumed: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -96,6 +100,24 @@ fun SonaApp(
             navController.navigate(SonaDestination.Downloads.route) {
                 launchSingleTop = true
             }
+        }
+    }
+    LaunchedEffect(openedAudioUri) {
+        val uri = openedAudioUri ?: return@LaunchedEffect
+        try {
+            val song = appContainer.appMusicStorage.importAudio(uri)
+            val id = appContainer.songRepository.addSong(song)
+            val saved = appContainer.songRepository.getSong(id)
+                ?: appContainer.songRepository.getSongByUri(song.uri)
+            if (saved != null) {
+                appContainer.playerController.play(saved, listOf(saved))
+                showNowPlayingSheet = true
+            }
+            onOpenedAudioConsumed()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            onOpenedAudioConsumed()
         }
     }
     val libraryViewModelFactory = remember(appContainer) {
